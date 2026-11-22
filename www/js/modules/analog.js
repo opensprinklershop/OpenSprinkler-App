@@ -5207,19 +5207,19 @@ list += "</select></div>" +
 			popup.popup("close");
 			if (typeof OSApp.AnalogLog === "undefined") {
 				console.error("OSApp.AnalogLog module not loaded");
-				OSApp.Errors.showError("Sensor log table module not loaded. Please refresh the page.");
+				OSApp.Errors.showError(OSApp.Language._("Sensor log table module not loaded. Please refresh the page."));
 				return false;
 			}
 			if (typeof OSApp.AnalogLog.show !== "function") {
 				console.error("OSApp.AnalogLog.show function not found");
-				OSApp.Errors.showError("Sensor log function not available.");
+				OSApp.Errors.showError(OSApp.Language._("Sensor log function not available."));
 				return false;
 			}
 			try {
 				OSApp.AnalogLog.show(sensorNr);
 			} catch (e) {
 				console.error("Error showing sensor log table:", e);
-				OSApp.Errors.showError("Error opening sensor log: " + e.message);
+				OSApp.Errors.showError(OSApp.Language._("Error opening sensor log") + ": " + e.message);
 			}
 			return false;
 		});
@@ -5947,7 +5947,7 @@ OSApp.Analog.setupFytaCredentials = function() {
 			"<div class='ui-content'>" +
 			"<form>" +
 			"<label>" + OSApp.Language._("API Token - get your Token from ") +
-			"<a target='_blank' rel='noopener noreferrer' href='https://web.fyta.de/api-token'>The FYTA Site</a></label>" +
+			"<a target='_blank' rel='noopener noreferrer' href='https://web.fyta.de/api-token'>" + OSApp.Language._("The FYTA Site") + "</a></label>" +
 			"<input class='fytatoken' type='text' value='" + (fytacred.token?fytacred.token:"") + "'>" +
 
 			"<hr>" +
@@ -6419,7 +6419,7 @@ OSApp.Analog.toggleSortMode = function(container) {
 				row.css({"transition": "transform 150ms ease, background-color 120ms ease", "will-change": "transform"});
 
 				// Create handle element - use HTML entity for better compatibility
-				var handle = $("<span class='sort-handle' style='cursor: grab; padding: 5px 8px; margin-right: 5px; display: inline-block; font-size: 18px; user-select: none;' draggable='true' title='Drag to reorder'>&#9776;</span>");
+				var handle = $("<span class='sort-handle' style='cursor: grab; padding: 5px 8px; margin-right: 5px; display: inline-block; font-size: 18px; user-select: none;' draggable='true' title='" + OSApp.Language._("Drag to reorder") + "'>&#9776;</span>");
 
 				// Add handle to first cell
 				firstCell.prepend(handle);
@@ -6572,8 +6572,8 @@ OSApp.Analog.buildSensorConfig = function() {
 		if (detected & OSApp.Analog.Constants.RS485_TRUEBNER4) boards.push("RS485-Adapter Truebner 4");
 		if (detected & OSApp.Analog.Constants.OSPI_USB_RS485) boards.push("OSPI USB-RS485-Adapter");
 		if (detected & OSApp.Analog.Constants.I2C_RS485) boards.push("I2C-RS485-Adapter");
-		if (detected == 0) boards.push("No Boards detected");
-		if (detected && boards.length == 0) boards.push("Unknown Adapter");
+		if (detected == 0) boards.push(OSApp.Language._("No Boards detected"));
+		if (detected && boards.length == 0) boards.push(OSApp.Language._("Unknown Adapter"));
 		detected_boards = ": " + boards.filter(Boolean).join(", ");
 	}
 

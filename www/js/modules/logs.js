@@ -516,6 +516,7 @@ OSApp.Logs.displayPage = function() {
 					"<th data-priority='3'>" + OSApp.Language._( "Start Time" ) + "</th>" +
 					"<th data-priority='4'>" + OSApp.Language._( "End Time" ) + "</th>" +
 					"<th data-priority='5'>" + OSApp.Language._( "Flow Rate" ) + "</th>" +
+					"<th data-priority='6'>" + OSApp.Language._( "Water Used" ) + "</th>" +
 					"</tr></thead><tbody>",
 				html = showStats( stats ) + "<div data-role='collapsible-set' data-inset='true' data-theme='b' data-collapsed-icon='arrow-d' data-expanded-icon='arrow-u'>",
 				i = 0,
@@ -591,12 +592,18 @@ OSApp.Logs.displayPage = function() {
 						var precision = OSApp.Utils.getFlowPrecision();
 						var flowDisplay = ( typeof fRate === "number" ) ? fRate.toFixed( precision ) + " L/min" : "";
 
+						// Volume of this run: logged average flow rate (L/min) times the run time
+						var runMinutes = ( sortedData[ group ][ k ][ 3 ] - sortedData[ group ][ k ][ 0 ] ) / 60000;
+						var volumeDisplay = ( typeof fRate === "number" && runMinutes > 0 ) ?
+							OSApp.Utils.formatNumber( fRate * runMinutes, { maximumFractionDigits: 1 } ) + " L" : "";
+
 						groupArray[ i ] += "<tr>" +
 							"<td>" + stationName + "</td>" + // Station name
 							"<td>" + runTime + "</td>" + // Runtime
 							"<td>" + startTime + "</td>" + // Startdate
 							"<td>" + endTime + "</td>" + // Enddate
 							"<td>" + flowDisplay + "</td>" + // Flow rate
+							"<td>" + volumeDisplay + "</td>" + // Volume
 							"</tr>";
 					}
 					groupArray[ i ] += "</tbody></table></div>";

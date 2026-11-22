@@ -563,6 +563,26 @@ OSApp.UIDom.initAppData = function() {
 	$.mobile.hoverDelay = 0;
 	$.mobile.activeBtnClass = "activeButton";
 
+	// Inside the app a plain target='_blank' link does nothing (the WebView has no second window),
+	// so route every external link through the In-App browser there. Browsers keep the normal new tab.
+	$.mobile.document.on( "click", "a[target='_blank']:not(.iab)", function() {
+		if ( !( window.cordova && window.cordova.InAppBrowser ) || !/^https?:/i.test( this.href ) ) {
+			return true;
+		}
+
+		var link = $( this );
+		window.open( this.href, OSApp.currentDevice.isOSXApp ? "_system" : "_blank",
+			"location=" + ( OSApp.currentDevice.isAndroid ? "yes" : "no" ) +
+			",enableViewportScale=yes,toolbar=yes,toolbarposition=top,toolbarcolor=" + OSApp.uiState.theme.statusBarPrimary +
+			",closebuttoncaption=" + OSApp.Language._( "Done" )
+		);
+
+		setTimeout( function() {
+			link.removeClass( "ui-btn-active" );
+		}, 100 );
+		return false;
+	} );
+
 	// Handle In-App browser requests (marked with iab class)
 	$.mobile.document.on( "click", ".iab", function() {
 		var target = OSApp.currentDevice.isOSXApp ? "_system" : "_blank";
@@ -2583,7 +2603,7 @@ OSApp.UIDom.areYouSure = function( text1, text2, success, fail, options ) {
 			"<p class='sure-2 center'>" + text2 + "</p>" +
 			"<a class='sure-do ui-btn ui-btn-b ui-corner-all ui-shadow' href='#'>" + OSApp.Language._( "Yes" ) + "</a>" +
 			"<a class='sure-dont ui-btn ui-corner-all ui-shadow' href='#'>" + OSApp.Language._( "No" ) + "</a>" +
-			( showShiftDialog ? "<label><input id='shift-sta' type='checkbox'>Move up remaining stations in the same sequential group?</label>" : "" ) +
+			( showShiftDialog ? "<label><input id='shift-sta' type='checkbox'>" + OSApp.Language._( "Move up remaining stations in the same sequential group?" ) + "</label>" : "" ) +
 		"</div>"
 	);
 
@@ -2707,9 +2727,9 @@ OSApp.UIDom.showPause = function() {
 				"<h1>" + OSApp.Language._( "Change Pause" ) + "</h1>" +
 			"</div>" +
 			"<div class='ui-content'>" +
-				"<button class='new-pause-function' style='display:inline-block;' data-mini='true' id='extend-pause'>Extend</button>" +
-				"<button class='new-pause-function' style='display:inline-block;' data-mini='true' id='new-pause'>Replace</button>" +
-				"<button style='display:inline-block;' data-mini='true' id='un-pause'>Unpause</button>" +
+				"<button class='new-pause-function' style='display:inline-block;' data-mini='true' id='extend-pause'>" + OSApp.Language._( "Extend" ) + "</button>" +
+				"<button class='new-pause-function' style='display:inline-block;' data-mini='true' id='new-pause'>" + OSApp.Language._( "Replace" ) + "</button>" +
+				"<button style='display:inline-block;' data-mini='true' id='un-pause'>" + OSApp.Language._( "Unpause" ) + "</button>" +
 			"</div>" +
 		"</div>" );
 

@@ -157,30 +157,30 @@ OSApp.Analog.IrrigationDB = {
                 "<div id='irrigationDBDialogOverlay' style='position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:20000;overflow:auto;padding:24px 12px;'>" +
                 "<div id='irrigationDBDialog' class='ui-content' style='max-width:600px;width:95%;margin:0 auto;background:#fff;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,0.25);'>" +
                 "<div data-role='header' data-theme='b'>" +
-                "<a href='#' class='irrigdb-close ui-btn-right' data-role='button' data-theme='a' data-icon='delete' data-iconpos='notext'>Close</a>" +
-                "<h1>Irrigation Database</h1>" +
+                "<a href='#' class='irrigdb-close ui-btn-right' data-role='button' data-theme='a' data-icon='delete' data-iconpos='notext'>" + OSApp.Language._("Close") + "</a>" +
+                "<h1>" + OSApp.Language._("Irrigation Database") + "</h1>" +
                 "</div>" +
                 "<div class='ui-content'>" +
 
                 // Climate Zone Selector
-                "<label for='irrigdb-zone' class='select'>Climate Zone:</label>" +
+                "<label for='irrigdb-zone' class='select'>" + OSApp.Language._("Climate Zone") + ":</label>" +
                 "<select data-mini='true' id='irrigdb-zone'>";
 
             zones.forEach(function(zone) {
                 html += "<option value='" + zone.zone_code + "' " +
                     (zone.zone_code === self.selectedZone ? "selected" : "") + ">" +
-                    zone.zone_code + " - " + zone.zone_name + "</option>";
+                    zone.zone_code + " - " + OSApp.Language._(zone.zone_name) + "</option>";
             });
 
             html += "</select>" +
 
                 // Plant Search Input
-                "<label for='irrigdb-plant'>Plant Name:</label>" +
+                "<label for='irrigdb-plant'>" + OSApp.Language._("Plant Name") + ":</label>" +
                 "<input type='text' id='irrigdb-plant' placeholder='e.g. Buffalo Grass, Tomato, Rosemary' data-mini='true'>" +
                 "<div id='irrigdb-suggestions' style='display:none; background:#fff; border:1px solid #ccc; max-height:150px; overflow-y:auto;'></div>" +
 
                 // Search Button
-                "<button id='irrigdb-search' data-theme='b' data-mini='true' style='margin-top:10px;'>Search</button>" +
+                "<button id='irrigdb-search' data-theme='b' data-mini='true' style='margin-top:10px;'>" + OSApp.Language._("Search") + "</button>" +
 
                 // Results Container
                 "<div id='irrigdb-results' style='margin-top:20px; display:none;'></div>" +
@@ -249,7 +249,7 @@ OSApp.Analog.IrrigationDB = {
                 var plant = popup.find("#irrigdb-plant").val().trim();
 
                 if (!plant) {
-                    alert("Please enter a plant name");
+                    alert(OSApp.Language._("Please enter a plant name"));
                     return;
                 }
 
@@ -260,7 +260,7 @@ OSApp.Analog.IrrigationDB = {
                     resultsDiv.empty();
 
                     if (!data) {
-                        resultsDiv.html("<p style='color:#999;'>No results found. Make sure database has data for this plant and zone.</p>").show();
+                        resultsDiv.html("<p style='color:#999;'>" + OSApp.Language._("No results found. Make sure database has data for this plant and zone.") + "</p>").show();
                         return;
                     }
 
@@ -268,17 +268,17 @@ OSApp.Analog.IrrigationDB = {
                     var results = Array.isArray(data) ? data : [data];
 
                     if (results.length === 0) {
-                        resultsDiv.html("<p style='color:#999;'>No results found for this plant and zone combination.</p>").show();
+                        resultsDiv.html("<p style='color:#999;'>" + OSApp.Language._("No results found for this plant and zone combination.") + "</p>").show();
                         return;
                     }
 
-                    var html = "<h3>Results (" + results.length + ")</h3>" +
+                    var html = "<h3>" + OSApp.Language._("Results") + " (" + results.length + ")</h3>" +
                         "<table style='width:100%; border-collapse:collapse;'>" +
                         "<thead><tr style='background:#667eea; color:white;'>" +
-                        "<th style='padding:8px; text-align:left;'>Plant</th>" +
+                        "<th style='padding:8px; text-align:left;'>" + OSApp.Language._("Plant") + "</th>" +
                         "<th style='padding:8px; text-align:center;'>Min %</th>" +
                         "<th style='padding:8px; text-align:center;'>Max %</th>" +
-                        "<th style='padding:8px; text-align:center;'>Action</th>" +
+                        "<th style='padding:8px; text-align:center;'>" + OSApp.Language._("Action") + "</th>" +
                         "</tr></thead><tbody>";
 
                     results.forEach(function(item) {
@@ -295,12 +295,12 @@ OSApp.Analog.IrrigationDB = {
                             "<td style='padding:8px; text-align:center;'>" +
                             "<button class='irrigdb-select' data-min='" + minValue + "' " +
                             "data-max='" + maxValue + "' data-plant='" + item.plant_name + "' " +
-                            "data-theme='b' data-mini='true'>Select</button>" +
+                            "data-theme='b' data-mini='true'>" + OSApp.Language._("Select") + "</button>" +
                             "</td></tr>";
 
                         if (item.notes) {
                             html += "<tr style='background:#f9f9f9;'><td colspan='4' style='padding:4px 8px;'>" +
-                                "<small><strong>Note:</strong> " + item.notes + "</small></td></tr>";
+                                "<small><strong>" + OSApp.Language._("Note") + ":</strong> " + item.notes + "</small></td></tr>";
                         }
                     });
 

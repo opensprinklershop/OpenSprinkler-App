@@ -1291,7 +1291,7 @@ OSApp.Sites.showAddNew = function( autoIP, closeOld, options ) {
 						OSApp.Language._( "A custom name for this device" ) +
 					"</p>" +
 					"<input autocorrect='off' spellcheck='false' type='text' name='os_name' " +
-						"id='os_name' placeholder='Home'>" +
+						"id='os_name' placeholder='" + OSApp.Language._( "Home" ) + "'>" +
 					( isAuto ? "" :
 						"<label class='url-field' for='os_url'>" + OSApp.Language._( "Device Address:" ) + "</label>" +
 					"<p class='smaller'>" +

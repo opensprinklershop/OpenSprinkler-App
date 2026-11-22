@@ -451,7 +451,7 @@ OSApp.Language.languageSelect = function() {
 	var popup = "<div data-role='popup' data-theme='a' id='localization' data-corners='false'>" +
 				"<div class='ui-header ui-bar-a' role='banner' style='display: flex; justify-content: space-between; align-items: center; padding: 10px;'>" +
 				"<h1 data-translate='Localization'>" + OSApp.Language._( "Localization" ) + "</h1>" +
-				"<button class='ui-btn ui-corner-all ui-icon-delete ui-btn-icon-right' id='lang-close-btn'>Close</button>" +
+				"<button class='ui-btn ui-corner-all ui-icon-delete ui-btn-icon-right' id='lang-close-btn'>" + OSApp.Language._( "Close" ) + "</button>" +
 				"</div>" +
 				"<ul data-inset='true' data-role='listview' id='lang' data-corners='false'>";
 

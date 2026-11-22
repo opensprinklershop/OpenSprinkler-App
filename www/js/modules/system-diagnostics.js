@@ -31,7 +31,7 @@ OSApp.SystemDiagnostics.showDiagnostics = function() {
 			}
 		}
 
-		popup += "<div class='debugWUHeading'>System Status</div>" +
+		popup += "<div class='debugWUHeading'>" + OSApp.Language._( "System Status" ) + "</div>" +
 				"<table class='debugWUTable'>" +
 					( typeof OSApp.currentSession.controller.settings.lupt === "number" ? "<tr><td>" + OSApp.Language._( "Last Reboot" ) + "</td><td>" +
 						( OSApp.currentSession.controller.settings.lupt < 1000 ? "--" : OSApp.Dates.dateToString( new Date( OSApp.currentSession.controller.settings.lupt * 1000 ), null, 2 ) ) + "</td></tr>" : "" ) +
@@ -42,16 +42,16 @@ OSApp.SystemDiagnostics.showDiagnostics = function() {
 					( typeof OSApp.currentSession.controller.settings.wterr === "number" ? "<tr><td>" + OSApp.Language._( "Weather Service" ) + "</td><td>" + OSApp.Weather.getWeatherStatus( OSApp.currentSession.controller.settings.wterr ) + "</td></tr>" : "" ) +
 					( typeof OSApp.currentSession.controller.settings.wtreason === "number" ? "<tr><td>" + OSApp.Language._( "Weather Reason" ) + "</td><td>" + OSApp.Weather.getWeatherReason( OSApp.currentSession.controller.settings.wtreason ) + "</td></tr>" : "" ) +
 				"</table>" +
-				"<div class='debugWUHeading'>Watering Level</div>" +
+				"<div class='debugWUHeading'>" + OSApp.Language._( "Watering Level" ) + "</div>" +
 				"<table class='debugWUTable'>" +
-					( typeof OSApp.currentSession.controller.options.uwt !== "undefined" ? "<tr><td>" + OSApp.Language._( "Method" ) + "</td><td>" + OSApp.Weather.getAdjustmentMethod( OSApp.currentSession.controller.options.uwt ).name + "</td></tr>" : "" ) +
+					( typeof OSApp.currentSession.controller.options.uwt !== "undefined" ? "<tr><td>" + OSApp.Language._( "Method" ) + "</td><td>" + OSApp.Language._( OSApp.Weather.getAdjustmentMethod( OSApp.currentSession.controller.options.uwt ).name ) + "</td></tr>" : "" ) +
 					( typeof OSApp.currentSession.controller.options.wl !== "undefined" ? "<tr><td>" + OSApp.Language._( "Watering Level" ) + "</td><td>" + OSApp.currentSession.controller.options.wl + " %</td></tr>" : "" ) +
 					( typeof OSApp.currentSession.controller.settings.wls !== "undefined" ? "<tr><td>" + OSApp.Language._( "Multi-Day Levels" ) + "</td><td>" + scaleRow + "</td></tr>" : "" ) +
 					( typeof OSApp.currentSession.controller.settings.wtrestr !== "undefined" ? "<tr><td>" + OSApp.Language._( "Weather Restri." ) + "</td><td>" + ( OSApp.currentSession.controller.settings.wtrestr > 0 ? "Active" : "Inactive" ) + "</td></tr>" : "") +
 					( typeof OSApp.currentSession.controller.settings.lswc === "number" ? "<tr><td>" + OSApp.Language._( "Last Updated" ) + "</td><td>" +
 						( OSApp.currentSession.controller.settings.lswc === 0  ? OSApp.Language._( "Never" ) : OSApp.Dates.humaniseDuration( OSApp.currentSession.controller.settings.devt * 1000, OSApp.currentSession.controller.settings.lswc * 1000 ) ) + "</td></tr>" : "" ) +
 				"</table>" +
-				"<div class='debugWUHeading'>Weather Service Details</div>" +
+				"<div class='debugWUHeading'>" + OSApp.Language._( "Weather Service Details" ) + "</div>" +
 				"<div class='debugWUScrollable'>" +
 				"<table class='debugWUTable'>";
 
@@ -74,7 +74,7 @@ OSApp.SystemDiagnostics.showDiagnostics = function() {
 		popup += "</table></div>";
 
 		if ( typeof OSApp.currentSession.controller.settings.otcs === "number" || (status && Object.hasOwn("status")) ) {
-			popup += "<div class='debugWUHeading'>Integrations</div>" +
+			popup += "<div class='debugWUHeading'>" + OSApp.Language._( "Integrations" ) + "</div>" +
 				"<table class='debugWUTable'>";
 			if (typeof OSApp.currentSession.controller.settings.otcs === "number")
 				popup += "<tr><td>OpenThings Cloud</td><td>" + OSApp.SystemDiagnostics.resolveOTCStatus( OSApp.currentSession.controller.settings.otcs ) + "</td></tr>";

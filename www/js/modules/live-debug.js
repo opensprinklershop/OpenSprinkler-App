@@ -54,11 +54,11 @@ OSApp.LiveDebug.displayPage = function() {
 				}
 			</style>
 			<div class="ui-content" role="main">
-				<div id="debugConsole">Loading logs...</div>
+				<div id="debugConsole">${OSApp.Language._("Loading logs...")}</div>
 				<div class="debug-controls">
-					<button id="togglePollingBtn" class="ui-btn ui-btn-inline ui-mini ui-corner-all ui-btn-b">Pause Auto-Refresh</button>
-					<button id="clearLogsBtn" class="ui-btn ui-btn-inline ui-mini ui-corner-all">Clear Screen</button>
-					<button id="refreshLogsBtn" class="ui-btn ui-btn-inline ui-mini ui-corner-all">Refresh Now</button>
+					<button id="togglePollingBtn" class="ui-btn ui-btn-inline ui-mini ui-corner-all ui-btn-b">${OSApp.Language._("Pause Auto-Refresh")}</button>
+					<button id="clearLogsBtn" class="ui-btn ui-btn-inline ui-mini ui-corner-all">${OSApp.Language._("Clear Screen")}</button>
+					<button id="refreshLogsBtn" class="ui-btn ui-btn-inline ui-mini ui-corner-all">${OSApp.Language._("Refresh Now")}</button>
 				</div>
 			</div>
 		</div>
@@ -77,7 +77,7 @@ OSApp.LiveDebug.displayPage = function() {
 			.fail(function() {
 				var consoleEl = page.find("#debugConsole");
 				if (consoleEl.length) {
-					consoleEl.text("Failed to fetch debug logs from controller.");
+					consoleEl.text(OSApp.Language._("Failed to fetch debug logs from controller."));
 				}
 			});
 	}
@@ -122,11 +122,11 @@ OSApp.LiveDebug.displayPage = function() {
 		page.find("#togglePollingBtn").on("click", function() {
 			isPolling = !isPolling;
 			if (isPolling) {
-				$(this).text("Pause Auto-Refresh");
+				$(this).text(OSApp.Language._("Pause Auto-Refresh"));
 				fetchLogs();
 				startPolling();
 			} else {
-				$(this).text("Resume Auto-Refresh");
+				$(this).text(OSApp.Language._("Resume Auto-Refresh"));
 				stopPolling();
 			}
 		});

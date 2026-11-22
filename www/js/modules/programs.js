@@ -2608,7 +2608,7 @@ OSApp.Programs.makeProgram21 = function( n, isCopy ) {
 	list += "<div class='ui-body ui-body-a'>";
 	list += "<div class='ui-field-contain duration-input'>" +
 			"<label for='set-all'> </label>" +
-			"<button style='background-color:#fcfcfc' data-mini='true' id='set-all'>Quick Set</button></div>";
+			"<button style='background-color:#fcfcfc' data-mini='true' id='set-all'>" + OSApp.Language._( "Quick Set" ) + "</button></div>";
 
 	var hideDisabled = $( "#programs" ).hasClass( "show-hidden" ) ? "" : "' style='display:none";
 

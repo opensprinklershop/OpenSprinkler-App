@@ -2262,7 +2262,7 @@ OSApp.Options.showOptions = function( expandItem ) {
 								"<input class='mqtt-input' type='text' id='subt' data-mini='true' maxlength='24' autocomplete='off' autocorrect='off' autocapitalize='off' spellcheck='false'" +
 									( options.en ? "" : "disabled='disabled'" ) + " placeholder='" + OSApp.Language._( "subscribe topic" ) + "' value='" + options.subt + "' required />" +
 								"<div data-role='controlgroup' data-mini='true' data-type='horizontal'>" +
-								"<button data-theme='a' id='defaultsubt'>Use Default</button><button data-theme='a' id='clearsubt'>Clear</button>" +
+								"<button data-theme='a' id='defaultsubt'>" + OSApp.Language._( "Use Default" ) + "</button><button data-theme='a' id='clearsubt'>" + OSApp.Language._( "Clear" ) + "</button>" +
 								"</div>" +
 							"</div>" +
 						"</div>" +

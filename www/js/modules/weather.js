@@ -624,12 +624,12 @@ OSApp.Weather.showEToAdjustmentOptions = function( button, callback ) {
 
 				$( ".baseline-ETo" ).val( baselineEToDisplay );
 
-				window.alert( "Detected baseline ETo for configured location is " + baselineEToDisplay + ( OSApp.currentDevice.isMetric ? "mm" : "in" ) + "/day" );
+				window.alert( OSApp.Language._( "Detected baseline ETo for configured location is" ) + " " + baselineEToDisplay + ( OSApp.currentDevice.isMetric ? "mm" : "in" ) + "/day" );
 			},
 			error: function( xhr, errorType ) {
 
 				// Use the response body for HTTP errors and the error type for JQuery errors.
-				var errorMessage = "Unable to detect baseline ETo: " +
+				var errorMessage = OSApp.Language._( "Unable to detect baseline ETo" ) + ": " +
 					( xhr.status ? xhr.responseText + "(" + xhr.status + ")" : errorType );
 				window.alert( errorMessage );
 				window.console.error( errorMessage );
