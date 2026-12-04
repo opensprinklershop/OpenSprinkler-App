@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unveröffentlicht]
+
+### Behoben
+- Sensor-Editor: Beim Typ „Onboard digital input SN1/SN2“ (56) fehlte das Feld „ID“, mit dem der Eingang gewählt wird (0 = SN1, 1 = SN2). Ein zweiter Sensor dieses Typs blieb dadurch immer auf SN1 (Ticket BWN-Z6L-1LW5).
+
 ## [2.4.235] - 2026-11-04
 
 Release 2.4.235 (Android Build 235 / iOS 2.4.235)

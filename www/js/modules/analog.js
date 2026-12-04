@@ -91,6 +91,7 @@ OSApp.Analog = {
 		SENSOR_OSPI_ANALOG_SMT50_MOIS   : 52, // Old OSPi analog input - SMT50 VWC [%] = (U * 50) : 3
 		SENSOR_OSPI_ANALOG_SMT50_TEMP   : 53, // Old OSPi analog input - SMT50 T [°C] = (U – 0,5) * 100
 		SENSOR_OSPI_INTERNAL_TEMP       : 54, // Internal OSPI Temperature
+		SENSOR_ONBOARD_DIGITAL          : 56, // Onboard digital input SN1/SN2, id 0 = SN1, 1 = SN2
 
 		SENSOR_FYTA_MOISTURE            : 60,  // FYTA moisture sensor
 		SENSOR_FYTA_TEMPERATURE         : 61,  // FYTA temperature sensor
@@ -2481,7 +2482,8 @@ OSApp.Analog.isIDNeeded = function(sensorType) {
 		sensorType == OSApp.Analog.Constants.SENSOR_FYTA_MOISTURE ||
 		sensorType == OSApp.Analog.Constants.SENSOR_FYTA_TEMPERATURE ||
 		sensorType == OSApp.Analog.Constants.SENSOR_GARDENA_MOISTURE ||
-		sensorType == OSApp.Analog.Constants.SENSOR_GARDENA_TEMPERATURE;
+		sensorType == OSApp.Analog.Constants.SENSOR_GARDENA_TEMPERATURE ||
+		sensorType == OSApp.Analog.Constants.SENSOR_ONBOARD_DIGITAL; // ID selects SN1/SN2 (Ticket BWN-Z6L-1LW5)
 };
 
 OSApp.Analog.isGardenaSensor = function(sensorType) {
