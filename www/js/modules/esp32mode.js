@@ -4256,6 +4256,22 @@ OSApp.ESP32Mode.setupMatter = function() {
 			}
 		}
 
+		// Device type options (firmware 2.4.0(231)+): only shown when the reply carries "opts"
+		var matterOpts = ( data.opts && typeof data.opts === "object" ) ? data.opts : null;
+		if ( matterOpts ) {
+			content += "<div class='matter-options'>" +
+				"<h4>" + OSApp.Language._( "Matter Device Types" ) + "</h4>" +
+				"<label for='matter-opt-stn'><input type='checkbox' data-mini='true' id='matter-opt-stn'" + ( matterOpts.stn ? " checked='checked'" : "" ) + ">" +
+					OSApp.Language._( "Stations as On/Off plugs instead of water valves" ) + "</label>" +
+				"<label for='matter-opt-flow'><input type='checkbox' data-mini='true' id='matter-opt-flow'" + ( matterOpts.flow ? " checked='checked'" : "" ) + ">" +
+					OSApp.Language._( "Additional flow sensor endpoint" ) + "</label>" +
+				"<label for='matter-opt-irr'><input type='checkbox' data-mini='true' id='matter-opt-irr'" + ( matterOpts.irr ? " checked='checked'" : "" ) + ">" +
+					OSApp.Language._( "Irrigation System device type (Matter 1.5)" ) + "</label>" +
+				"<p class='irx-hint'>" + OSApp.Language._( "Changes take effect after a restart of the controller. Irrigation System and On/Off plugs cannot be combined." ) + "</p>" +
+				"<button class='matter-save-options ui-btn ui-corner-all'>" + OSApp.Language._( "Save Device Types" ) + "</button>" +
+				"</div>";
+		}
+
 		content += "<button class='matter-open-commissioning ui-btn ui-btn-b ui-corner-all'>" +
 			OSApp.Language._( "Open Commissioning Window" ) + "</button>";
 		content += "<button class='matter-write-kvs ui-btn ui-corner-all'>" +
@@ -4300,6 +4316,30 @@ OSApp.ESP32Mode.setupMatter = function() {
 
 		popup.on( "click", ".matter-write-kvs", function() {
 			OSApp.ESP32Mode.matterWriteKVS();
+			return false;
+		} );
+
+		// "irr" and "stn" exclude each other
+		popup.on( "change", "#matter-opt-irr, #matter-opt-stn", function() {
+			var other = popup.find( this.id === "matter-opt-irr" ? "#matter-opt-stn" : "#matter-opt-irr" );
+			if ( $( this ).is( ":checked" ) && other.is( ":checked" ) ) {
+				other.prop( "checked", false ).checkboxradio( "refresh" );
+			}
+		} );
+
+		popup.on( "click", ".matter-save-options", function() {
+			var flag = function( id ) {
+				return popup.find( id ).is( ":checked" ) ? 1 : 0;
+			};
+
+			$.mobile.loading( "show" );
+			OSApp.Firmware.sendToOS( "/jm?pw=&stn=" + flag( "#matter-opt-stn" ) + "&flow=" + flag( "#matter-opt-flow" ) + "&irr=" + flag( "#matter-opt-irr" ), "json" ).done( function() {
+				$.mobile.loading( "hide" );
+				OSApp.Errors.showError( OSApp.Language._( "Matter device types saved. Restart the controller to apply them." ) );
+			} ).fail( function() {
+				$.mobile.loading( "hide" );
+				OSApp.Errors.showError( OSApp.Language._( "Error connecting to device" ) );
+			} );
 			return false;
 		} );
 
