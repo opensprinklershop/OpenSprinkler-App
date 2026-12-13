@@ -3488,3 +3488,248 @@ html.theme-modern .card-group + .card-group {
 html.theme-modern .card-group:empty {
     display: none;
 }
+
+/* Irrigation extensions: water balance, leak detection, crop steering, water use */
+.irx-page .ui-content {
+    max-width: 720px;
+    margin: 0 auto;
+}
+.irx-card {
+    border: 1px solid rgba(128, 128, 128, 0.3);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin: 0 0 12px;
+    background: rgba(128, 128, 128, 0.06);
+}
+.irx-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+.irx-card-title {
+    font-weight: 700;
+    font-size: 1.05em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.irx-subtitle {
+    font-weight: 700;
+    font-size: 1em;
+    margin: 14px 0 2px;
+}
+.irx-body {
+    padding-bottom: 64px;
+}
+.irx-badge {
+    flex: 0 0 auto;
+    padding: 2px 9px;
+    border-radius: 10px;
+    font-size: 0.8em;
+    font-weight: 700;
+    color: #fff;
+    background: #7a8793;
+    text-shadow: none;
+    white-space: nowrap;
+}
+.irx-badge.irx-ok { background: #2e9e5b; }
+.irx-badge.irx-due, .irx-badge.irx-phase2 { background: #d98a1c; }
+.irx-badge.irx-bad { background: #c9302c; }
+.irx-badge.irx-phase1 { background: #2a7fc9; }
+.irx-kv {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    padding: 3px 0;
+    font-size: 0.92em;
+    border-bottom: 1px dotted rgba(128, 128, 128, 0.3);
+}
+.irx-kv b {
+    text-align: right;
+}
+.irx-bar {
+    position: relative;
+    height: 16px;
+    border-radius: 8px;
+    background: rgba(128, 128, 128, 0.25);
+    overflow: hidden;
+}
+.irx-bar-fill {
+    height: 100%;
+    background: #2e9e5b;
+}
+.irx-bar.irx-due .irx-bar-fill { background: #d98a1c; }
+.irx-bar.irx-bad .irx-bar-fill { background: #c9302c; }
+.irx-bar-mark {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    margin-left: -1px;
+    background: #222;
+}
+html.theme-dark .irx-bar-mark { background: #fff; }
+.irx-bar-legend {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 0.78em;
+    margin: 3px 0 6px;
+    opacity: 0.85;
+}
+.irx-phases {
+    display: flex;
+    margin-bottom: 6px;
+    border-radius: 6px;
+    overflow: hidden;
+    border: 1px solid rgba(128, 128, 128, 0.3);
+}
+.irx-phases span {
+    flex: 1;
+    text-align: center;
+    padding: 4px 2px;
+    font-weight: 700;
+    border-left: 1px solid rgba(128, 128, 128, 0.3);
+}
+.irx-phases span:first-child { border-left: 0; }
+.irx-phases i {
+    display: block;
+    font-style: normal;
+    font-weight: 400;
+    font-size: 0.75em;
+    opacity: 0.8;
+}
+.irx-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+}
+.irx-buttons .ui-btn {
+    flex: 1 1 auto;
+    margin: 0;
+}
+.irx-form {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px 12px;
+    align-items: end;
+}
+.irx-field.irx-wide {
+    grid-column: 1 / -1;
+}
+.irx-field label {
+    font-size: 0.85em;
+    margin: 6px 0 0;
+}
+.irx-field .ui-input-text,
+.irx-field .ui-select {
+    margin: 2px 0;
+}
+.irx-hint {
+    font-size: 0.82em;
+    opacity: 0.85;
+    margin: 8px 0 0;
+    white-space: normal;
+}
+.irx-notice {
+    border-left: 4px solid #2a7fc9;
+    background: rgba(42, 127, 201, 0.12);
+    padding: 8px 10px;
+    margin: 0 0 12px;
+    border-radius: 4px;
+    font-size: 0.92em;
+    white-space: normal;
+}
+.irx-notice.irx-warn {
+    border-left-color: #d98a1c;
+    background: rgba(217, 138, 28, 0.14);
+}
+.irx-card .irx-notice {
+    margin: 8px 0 0;
+}
+.irx-alarm {
+    background: #c9302c;
+    color: #fff;
+    text-shadow: none;
+    border-radius: 8px;
+    padding: 12px;
+    margin: 0 0 12px;
+    white-space: normal;
+}
+.irx-alarm-title {
+    font-size: 1.25em;
+    font-weight: 700;
+    margin-bottom: 4px;
+}
+.irx-alarm-detail {
+    margin: 6px 0;
+    font-size: 0.92em;
+}
+.irx-alarm-lock {
+    font-weight: 700;
+    margin: 6px 0;
+}
+.irx-alarm .ui-btn {
+    margin: 10px 0 0;
+}
+.irx-range-bar {
+    text-align: center;
+    margin-bottom: 10px;
+}
+.irx-table-card {
+    padding: 0;
+    overflow-x: auto;
+}
+.irx-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82em;
+}
+.irx-table th,
+.irx-table td {
+    padding: 7px 5px;
+    text-align: right;
+    white-space: nowrap;
+    border-bottom: 1px solid rgba(128, 128, 128, 0.25);
+}
+.irx-table th small {
+    display: block;
+    font-weight: 400;
+    opacity: 0.8;
+}
+.irx-table th:first-child,
+.irx-table td:first-child {
+    white-space: normal;
+    overflow-wrap: break-word;
+    padding-left: 10px;
+}
+.irx-table th:last-child,
+.irx-table td:last-child {
+    padding-right: 10px;
+}
+.irx-table th:first-child,
+.irx-table td:first-child {
+    text-align: left;
+}
+.irx-table tfoot td {
+    font-weight: 700;
+    border-bottom: 0;
+}
+.irx-table .irx-est {
+    font-style: italic;
+}
+.irx-editor {
+    width: min(420px, calc(100vw - 24px));
+    box-sizing: border-box;
+}
+.irx-editor .ui-content {
+    max-height: calc(100vh - 110px);
+    overflow-y: auto;
+    padding-top: 6px;
+}
+.irx-editor .ui-header h1 {
+    margin: 0 10px;
+}

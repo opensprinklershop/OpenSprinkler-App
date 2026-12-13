@@ -13,6 +13,7 @@
   "firmware.js",
   "groups.js",
   "import-export.js",
+  "irrigation-ext.js",
   "language.js",
   "logs.js",
   "esp32mode.js",
