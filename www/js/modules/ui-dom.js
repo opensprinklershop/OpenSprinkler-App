@@ -186,6 +186,14 @@ OSApp.UIDom.launchApp = function() {
 			return;
 		}
 
+		// Main functions are for the OpenSprinkler Pro (ESP32-C5) and the OSPi only
+		if ( $.inArray( hash, [ "#mainfunctions", "#overview", "#sensorwizard" ] ) !== -1 &&
+			OSApp.MainFunctions && !OSApp.MainFunctions.platformAllowed() ) {
+			e.preventDefault();
+			OSApp.UIDom.changePage( "#sprinklers" );
+			return;
+		}
+
 		if ( currPage.length > 0 && hash === "#" + currPage.attr( "id" ) ) {
 			return;
 		}
