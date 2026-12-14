@@ -7928,8 +7928,14 @@ OSApp.Analog.buildGraph = function(prefix, chart, csv, titleAdd, timestr, tzo, l
 			}
 		}
 		if (options) {
-			chart[c] = new ApexCharts(document.querySelector(prefix + c), options);
-			chart[c].render();
+			var chartEl = document.querySelector(prefix + c);
+			if (chartEl && chartEl.isConnected) {
+				chart[c] = new ApexCharts(chartEl, options);
+				var renderPromise = chart[c].render();
+				if (renderPromise && typeof renderPromise.catch === "function") {
+					renderPromise.catch(function() {});
+				}
+			}
 		}
 	}
 };

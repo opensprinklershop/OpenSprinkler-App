@@ -1379,8 +1379,7 @@ OSApp.Firmware.showOTAPopup = function() {
 
 	// Changelog
 	if ( cache && cache.changelog ) {
-		popupHtml += "<div style='max-height: 200px; overflow-y: auto; border: 1px solid #ccc; padding: 8px; margin: 8px 0; font-size: 0.85em; white-space: pre-wrap;'>" +
-			$( "<div>" ).text( cache.changelog ).html() + "</div>";
+		popupHtml += OSApp.Firmware.renderChangelog( cache.changelog, true );
 	}
 
 	// Action buttons
@@ -1405,7 +1404,7 @@ OSApp.Firmware.showOTAPopup = function() {
 		"<select id='ota-version-select' data-mini='true'>" +
 		"<option value=''>" + OSApp.Language._( "Loading versions..." ) + "</option>" +
 		"</select>" +
-		"<div class='ota-version-changelog' style='max-height: 150px; overflow-y: auto; border: 1px solid #ccc; padding: 8px; margin: 8px 0; font-size: 0.85em; display: none;'></div>" +
+		"<div class='ota-version-changelog ota-changelog-scrollbox ota-changelog-large' style='display: none;'></div>" +
 		"<a href='#' class='ota-do-downgrade ui-btn ui-btn-b ui-corner-all ui-shadow' style='margin: 5px 0; display: none;'>" +
 		OSApp.Language._( "Install Selected Version" ) + "</a>" +
 		"</div>";
@@ -1486,8 +1485,7 @@ OSApp.Firmware.showOTAPopup = function() {
 				var selected = versions[ idx ];
 				if ( selected.changelog ) {
 					popup.find( ".ota-version-changelog" )
-						.text( selected.changelog )
-						.css( "white-space", "pre-wrap" )
+						.html( OSApp.Firmware.renderChangelogHtml( selected.changelog ) )
 						.scrollTop( 0 )
 						.show();
 				} else {
@@ -1559,4 +1557,81 @@ OSApp.Firmware.initOTACheck = function() {
 			}
 		} );
 	} );
+};
+
+// Render a release changelog (Markdown subset: "### heading", "- item", **bold**, `code`)
+// as escaped HTML. The boilerplate before the first heading (binary list, release link) is dropped.
+OSApp.Firmware.renderChangelogHtml = function( changelog ) {
+	var text = String( changelog || "" ).replace( /\r\n?/g, "\n" ),
+		firstHeading = text.search( /^#{1,6}\s/m ),
+		esc = function( s ) {
+			return s.replace( /&/g, "&amp;" ).replace( /</g, "&lt;" ).replace( />/g, "&gt;" )
+				.replace( /"/g, "&quot;" ).replace( /'/g, "&#39;" );
+		},
+		inline = function( s ) {
+			return esc( s )
+				.replace( /`([^`]+)`/g, "<code>$1</code>" )
+				.replace( /\*\*([^*]+(?:\*(?!\*)[^*]*)*)\*\*/g, "<b>$1</b>" );
+		},
+		html = "",
+		inList = false,
+		item = null,
+		para = null,
+		flush = function() {
+			if ( item !== null ) {
+				html += "<li>" + inline( item ) + "</li>";
+				item = null;
+			}
+			if ( para !== null ) {
+				html += "<p>" + inline( para ) + "</p>";
+				para = null;
+			}
+		},
+		closeList = function() {
+			flush();
+			if ( inList ) {
+				html += "</ul>";
+				inList = false;
+			}
+		};
+
+	if ( firstHeading > 0 ) {
+		text = text.substring( firstHeading );
+	}
+
+	text.split( "\n" ).forEach( function( line ) {
+		var m;
+		if ( ( m = /^#{1,6}\s+(.*)$/.exec( line ) ) ) {
+			closeList();
+			html += "<div class='ota-changelog-heading'>" + inline( m[ 1 ] ) + "</div>";
+		} else if ( ( m = /^\s*[-*]\s+(.*)$/.exec( line ) ) ) {
+			flush();
+			if ( !inList ) {
+				html += "<ul>";
+				inList = true;
+			}
+			item = m[ 1 ];
+		} else if ( !line.trim() ) {
+			flush();
+		} else if ( item !== null ) {
+			item += " " + line.trim();
+		} else {
+			if ( inList ) {
+				closeList();
+			}
+			para = ( para === null ? "" : para + " " ) + line.trim();
+		}
+	} );
+	closeList();
+
+	return "<div class='ota-changelog-body'>" + html + "</div>";
+};
+
+// Scrollable changelog box; large = main update dialog, otherwise compact list snippet
+OSApp.Firmware.renderChangelog = function( changelog, large ) {
+	if ( !changelog ) {
+		return "";
+	}
+	return "<div class='ota-changelog-scrollbox" + ( large ? " ota-changelog-large" : "" ) + "'>" +
+		OSApp.Firmware.renderChangelogHtml( changelog ) + "</div>";
 };

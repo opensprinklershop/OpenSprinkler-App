@@ -4620,7 +4620,7 @@ OSApp.ESP32Mode.setupOnlineUpdate = function() {
 		if ( data.available === 1 ) {
 			content += "<p style='color:green;font-weight:bold;'>" + OSApp.Language._( "Update available" ) + ": " + newVer + "</p>";
 			if ( data.changelog ) {
-				content += "<p><b>" + OSApp.Language._( "Changelog" ) + ":</b><br>" + $( "<span>" ).text( data.changelog ).html() + "</p>";
+				content += "<p style='margin-bottom:0;'><b>" + OSApp.Language._( "Changelog" ) + ":</b></p>" + OSApp.Firmware.renderChangelog( data.changelog, true );
 			}
 
 			// Step indicator
@@ -4901,8 +4901,7 @@ OSApp.ESP32Mode.openClassicUpdatePopup = function( data, selectedEntry ) {
 
 	if ( classicChangelog ) {
 		var filteredClassicChangelog = OSApp.ESP32Mode.sanitizeClassicUploadChangelog( classicChangelog );
-		content += "<div style='max-height:150px;overflow-y:auto;border:1px solid #ccc;padding:8px;margin:8px 0;font-size:0.85em;white-space:pre-wrap;'>" +
-			$( "<span>" ).text( filteredClassicChangelog ).html() + "</div>";
+		content += OSApp.Firmware.renderChangelog( filteredClassicChangelog, true );
 	}
 
 	if ( isOtcConnection ) {
@@ -5000,7 +4999,7 @@ OSApp.ESP32Mode.showClassicVersionPicker = function( checkData ) {
 				"<b>" + verLabel + "</b>" +
 				( isCurrent ? " <span style='font-size:0.8em;color:#4CAF50;'>[" + OSApp.Language._( "current" ) + "]</span>" : "" ) +
 				( v.date ? " <span style='font-size:0.8em;color:#999;'>" + v.date + "</span>" : "" ) +
-				( v.changelog ? "<div class='ota-changelog-scrollbox'>" + $( "<span>" ).text( v.changelog ).html() + "</div>" : "" ) +
+				OSApp.Firmware.renderChangelog( v.changelog ) +
 				"</a></li>";
 		} );
 		content += "</ul>";
@@ -5736,8 +5735,7 @@ OSApp.ESP32Mode.setupLegacyOnlineUpdate = function( selectedEntry ) {
 
 		var legacyChangelog = targetEntry.changelog || ( ( data.latest_entry && data.latest_entry.changelog ) ? data.latest_entry.changelog : ( data.changelog || "" ) );
 		if ( legacyChangelog ) {
-			content += "<div style='max-height:150px;overflow-y:auto;border:1px solid #ccc;padding:8px;margin:8px 0;font-size:0.85em;white-space:pre-wrap;'>" +
-				$( "<span>" ).text( legacyChangelog ).html() + "</div>";
+			content += OSApp.Firmware.renderChangelog( legacyChangelog, true );
 		}
 		content += "<p style='font-size:0.9em;color:#666;'>" +
 			OSApp.Language._( "This device downloads and installs the firmware directly." ) +
@@ -5940,9 +5938,7 @@ OSApp.ESP32Mode.showLegacyVersionPicker = function( checkData ) {
 				  OSApp.Language._( "current" ) + "</span>"
 				: "";
 			var dateStr = v.date ? " <span style='font-size:0.8em;color:#999;'>(" + v.date + ")</span>" : "";
-			var changelogSnippet = v.changelog
-				? $( "<span>" ).text( v.changelog ).html()
-				: "";
+			var changelogSnippet = OSApp.Firmware.renderChangelog( v.changelog );
 
 			var itemData = " data-fwv='" + v.fw_version + "' data-fwm='" + v.fw_minor + "'";
 			if ( OSApp.Firmware.isESP8266Controller() ) {
@@ -5961,7 +5957,7 @@ OSApp.ESP32Mode.showLegacyVersionPicker = function( checkData ) {
 				"<a href='#' class='ota-legacy-version-item'" + itemData + ">" +
 				"<b>v" + verLabel + "</b>" + badge + dateStr;
 			if ( changelogSnippet ) {
-				content += "<div class='ota-changelog-scrollbox'>" + changelogSnippet + "</div>";
+				content += changelogSnippet;
 			}
 			content += "</a></li>";
 		} );
@@ -6426,9 +6422,7 @@ OSApp.ESP32Mode.showVersionPicker = function( checkData ) {
 				  OSApp.Language._( "current" ) + "</span>"
 				: "";
 			var dateStr = v.date ? " <span style='font-size:0.8em;color:#999;'>(" + v.date + ")</span>" : "";
-			var changelogSnippet = v.changelog
-				? $( "<span>" ).text( v.changelog ).html()
-				: "";
+			var changelogSnippet = OSApp.Firmware.renderChangelog( v.changelog );
 
 			content += "<li>" +
 				"<a href='#' class='ota-version-item'" +
@@ -6439,7 +6433,7 @@ OSApp.ESP32Mode.showVersionPicker = function( checkData ) {
 				" data-ver='" + verLabel + "'>" +
 				"<b>v" + verLabel + "</b>" + badge + dateStr;
 			if ( changelogSnippet ) {
-				content += "<div class='ota-changelog-scrollbox'>" + changelogSnippet + "</div>";
+				content += changelogSnippet;
 			}
 			content += "</a></li>";
 		} );
