@@ -2442,6 +2442,8 @@
     "An answer does not prove that only one sensor is connected: with several sensors on the bus one of them may answer alone.": "Eine Antwort beweist nicht, dass nur ein Sensor angeschlossen ist: Bei mehreren Sensoren am Bus kann einer allein antworten.",
     "A measuring point does not fit the model (the dry permittivity is held at 1, the curve does not pass through the point). Please check the points.": "Messpunkt passt nicht zum Modell, bitte prüfen (die Trockenpermittivität wird bei 1 festgehalten, die Kurve geht nicht durch den Punkt).",
     "Crop steering is switched off. No shots are given. Switch it on under main functions.": "Crop Steering ist ausgeschaltet. Es gibt keine Shots. Einschalten unter Hauptfunktionen.",
-    "Crop steering is switched off. Switch it on under main functions and add a table with a substrate moisture sensor.": "Crop Steering ist ausgeschaltet. Schalten Sie es unter Hauptfunktionen ein und legen Sie einen Tisch mit Substratfeuchtesensor an."
+    "Crop steering is switched off. Switch it on under main functions and add a table with a substrate moisture sensor.": "Crop Steering ist ausgeschaltet. Schalten Sie es unter Hauptfunktionen ein und legen Sie einen Tisch mit Substratfeuchtesensor an.",
+    "Zone settings": "Zoneneinstellungen",
+    "The zone settings could not be opened. Open them from the station list.": "Die Zoneneinstellungen ließen sich nicht öffnen. Bitte über die Stationsliste öffnen."
   }
 }

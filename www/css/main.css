@@ -3546,6 +3546,37 @@ html.theme-modern .card-group:empty {
     gap: 8px;
     margin-bottom: 8px;
 }
+.irx-card-name,
+.csm-zone-title {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+}
+a.irx-zone-settings {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    margin: -8px 0;
+    border-radius: 50%;
+    color: inherit;
+    opacity: 0.6;
+}
+a.irx-zone-settings:hover,
+a.irx-zone-settings:focus-visible {
+    opacity: 1;
+    background: rgba(128, 128, 128, 0.12);
+}
+a.irx-zone-settings svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
 .irx-card-title {
     font-weight: 700;
     font-size: 1.05em;

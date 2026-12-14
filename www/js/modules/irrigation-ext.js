@@ -1209,7 +1209,8 @@ OSApp.IrrigationExt.cgStateHtml = function( data ) {
 
 		html += "<div class='irx-card irx-zone' data-index='" + i + "'>" +
 			"<div class='irx-card-head'>" +
-				"<span class='irx-card-title'>" + OSApp.IrrigationExt.stationName( zone.sid ) + "</span>" +
+				"<span class='irx-card-name'><span class='irx-card-title'>" + OSApp.IrrigationExt.stationName( zone.sid ) + "</span>" +
+					OSApp.IrrigationExt.zoneSettingsButton( zone.sid ) + "</span>" +
 				"<span class='irx-badge irx-phase" + ( parseInt( zone.ph, 10 ) || 0 ) + "'>" + ( phases[ zone.ph ] || phases[ 0 ] ) + "</span>" +
 			"</div>" +
 			"<div class='irx-phases'>" +
@@ -1242,6 +1243,27 @@ OSApp.IrrigationExt.cgStateHtml = function( data ) {
 		"<a href='#' class='ui-btn ui-corner-all ui-shadow ui-btn-icon-left ui-icon-star irx-cg-wizard'>" + _( "Sensor assistant: set up a new SMT100" ) + "</a>" +
 		"<a href='#' class='irx-wizard-link irx-cg-functions'>" + _( "Set up main functions" ) + "</a>";
 	return html;
+};
+
+// Gear button that opens the station dialog (name and zone parameters) of a station
+OSApp.IrrigationExt.zoneSettingsButton = function( sid ) {
+	var label = OSApp.Language._( "Zone settings" );
+
+	return "<a href='#' class='irx-zone-settings' data-sid='" + sid + "' role='button' aria-label='" + label + "' title='" + label + "'>" +
+		"<svg width='20' height='20' viewBox='0 0 24 24' aria-hidden='true'><circle cx='12' cy='12' r='3'/>" +
+		"<path d='M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'/></svg></a>";
+};
+
+// Opens the station dialog of the station list for a crop steering zone and
+// redraws the page once the controller has the new names
+OSApp.IrrigationExt.editZoneStation = function( sid, redraw ) {
+	$( "html" ).off( "datarefresh.irxzone" ).one( "datarefresh.irxzone", redraw );
+	OSApp.Dashboard.editStation( sid, function( found ) {
+		if ( !found ) {
+			$( "html" ).off( "datarefresh.irxzone" );
+			OSApp.Errors.showError( OSApp.Language._( "The zone settings could not be opened. Open them from the station list." ) );
+		}
+	} );
 };
 
 OSApp.IrrigationExt.cgSettingsHtml = function() {
@@ -1316,6 +1338,13 @@ OSApp.IrrigationExt.displayCropSteering = function() {
 
 	page.on( "click", ".irx-cg-functions", function() {
 		OSApp.UIDom.changePage( "#mainfunctions" );
+		return false;
+	} );
+
+	page.on( "click", ".irx-zone-settings", function() {
+		OSApp.IrrigationExt.editZoneStation( parseInt( $( this ).data( "sid" ), 10 ), function() {
+			OSApp.IrrigationExt.cgRefresh( page, false );
+		} );
 		return false;
 	} );
 
