@@ -287,6 +287,9 @@ OSApp.MainFunctions.isCurrent = function() {
 OSApp.MainFunctions.storedSelection = function() {
 	var cached;
 
+	if ( !OSApp.MainFunctions.platformAllowed() ) {
+		return null;
+	}
 	if ( OSApp.MainFunctions.isCurrent() ) {
 		return OSApp.MainFunctions._state.stored;
 	}
@@ -297,6 +300,9 @@ OSApp.MainFunctions.storedSelection = function() {
 OSApp.MainFunctions.selection = function() {
 	var cached;
 
+	if ( !OSApp.MainFunctions.platformAllowed() ) {
+		return [ "classic" ];
+	}
 	if ( OSApp.MainFunctions.isCurrent() ) {
 		return OSApp.MainFunctions._state.effective;
 	}
@@ -329,7 +335,22 @@ OSApp.MainFunctions.startId = function() {
 	return OSApp.MainFunctions.startHash().substring( 1 );
 };
 
+// Main functions exist on the OpenSprinkler Pro (ESP32-C5) and the OSPi only.
+// The ESP8266 firmware has none of the irrigation extensions, and there the
+// app stays as it was: station list as start page, no setup, no overview.
+OSApp.MainFunctions.platformAllowed = function() {
+	var esp32 = !!( OSApp.Analog && OSApp.Analog.isESP32 && OSApp.Analog.isESP32() );
+
+	return esp32 || !( OSApp.Firmware && OSApp.Firmware.isESP8266Controller && OSApp.Firmware.isESP8266Controller() );
+};
+
+OSApp.MainFunctions.NONE_SUPPORTED = { classic: true, cs: false, wb: false, sensors: false, irx: false };
+
 OSApp.MainFunctions.supported = function() {
+	if ( !OSApp.MainFunctions.platformAllowed() ) {
+		return $.extend( {}, OSApp.MainFunctions.NONE_SUPPORTED );
+	}
+
 	var state = OSApp.MainFunctions._state,
 		current = OSApp.MainFunctions.isCurrent(),
 		irx = OSApp.IrrigationExt.isSupported() || ( current && state.supported.irx ),
@@ -378,7 +399,7 @@ OSApp.MainFunctions.load = function( force ) {
 			}
 
 			state.key = key;
-			state.supported = {
+			state.supported = !mf.platformAllowed() ? $.extend( {}, mf.NONE_SUPPORTED ) : {
 				classic: true,
 				cs: !!csMain,
 				wb: !!( got.wb && Array.isArray( got.wb.zones ) ),
