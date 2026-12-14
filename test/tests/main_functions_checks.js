@@ -69,7 +69,7 @@ describe("Main Functions Selection", function () {
 		var menu = mf.menuVisibility(null, ["classic"], all);
 
 		assert.isTrue(menu.cs);
-		assert.isTrue(menu.csSetup);
+		assert.isFalse(menu.csSetup, "set up from the crop steering page, not from the side menu");
 		assert.isTrue(menu.wb);
 		assert.isTrue(menu.setup);
 		assert.isFalse(menu.overview);
@@ -88,7 +88,7 @@ describe("Main Functions Selection", function () {
 
 		menu = mf.menuVisibility(["cs"], ["cs"], all);
 		assert.isTrue(menu.cs);
-		assert.isTrue(menu.csSetup);
+		assert.isFalse(menu.csSetup, "set up from the crop steering page, not from the side menu");
 		assert.isFalse(menu.wb);
 		assert.isFalse(menu.overview);
 		assert.isFalse(menu.stations, "deselected classic view: no station list in the menu");
