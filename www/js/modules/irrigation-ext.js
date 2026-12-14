@@ -160,17 +160,48 @@ OSApp.IrrigationExt.sensorName = function( nr ) {
 };
 
 // Load the sensor list once (the pickers need it); always resolves
+// Loaded before a page of this group is drawn: the sensors and the station
+// images of the station list
 OSApp.IrrigationExt.loadSensors = function() {
 	var defer = $.Deferred();
 
 	if ( !OSApp.Analog || !OSApp.Analog.checkAnalogSensorAvail() || OSApp.IrrigationExt.getSensors().length ) {
-		return defer.resolve().promise();
-	}
-
-	OSApp.Analog.updateAnalogSensor().always( function() {
 		defer.resolve();
-	} );
+	} else {
+		OSApp.Analog.updateAnalogSensor().always( function() {
+			defer.resolve();
+		} );
+	}
+	return $.when( defer.promise(), OSApp.IrrigationExt.loadStationImages() );
+};
+
+// Station images as the station list keeps them (sites[ site ].images, base64 JPEG)
+OSApp.IrrigationExt._images = {};
+
+OSApp.IrrigationExt.loadStationImages = function() {
+	var defer = $.Deferred(),
+		site = ( OSApp.currentSession && OSApp.currentSession.currentSite ) || "default";
+
+	try {
+		OSApp.Storage.get( "sites", function( data ) {
+			var sites = OSApp.Sites.parseSites( data && data.sites ) || {},
+				images = sites[ site ] && sites[ site ].images;
+
+			OSApp.IrrigationExt._images = images && typeof images === "object" ? images : {};
+			defer.resolve();
+		} );
+	} catch {
+		defer.resolve();
+	}
 	return defer.promise();
+};
+
+// The image of a station as <img>, "" when it has none
+OSApp.IrrigationExt.stationImageHtml = function( sid ) {
+	var image = OSApp.IrrigationExt._images[ sid ];
+
+	return typeof image === "string" && image ?
+		"<img class='irx-zone-img' alt='' src='data:image/jpeg;base64," + image + "'>" : "";
 };
 
 // Send a request to one of the extension endpoints. Resolves with the section
@@ -703,7 +734,8 @@ OSApp.IrrigationExt.wbStateHtml = function( data ) {
 
 		html += "<div class='irx-card irx-zone' data-index='" + i + "'>" +
 			"<div class='irx-card-head'>" +
-				"<span class='irx-card-name'><span class='irx-card-title'>" + OSApp.IrrigationExt.stationName( zone.sid ) + "</span>" +
+				"<span class='irx-card-name'>" + OSApp.IrrigationExt.stationImageHtml( zone.sid ) +
+					"<span class='irx-card-title'>" + OSApp.IrrigationExt.stationName( zone.sid ) + "</span>" +
 					OSApp.IrrigationExt.zoneSettingsButton( zone.sid ) + "</span>" +
 				"<span class='irx-badge " + state + "'>" + ( due ? _( "Irrigation due" ) : _( "Enough water" ) ) + "</span>" +
 			"</div>" +
@@ -1217,7 +1249,8 @@ OSApp.IrrigationExt.cgStateHtml = function( data ) {
 
 		html += "<div class='irx-card irx-zone' data-index='" + i + "'>" +
 			"<div class='irx-card-head'>" +
-				"<span class='irx-card-name'><span class='irx-card-title'>" + OSApp.IrrigationExt.stationName( zone.sid ) + "</span>" +
+				"<span class='irx-card-name'>" + OSApp.IrrigationExt.stationImageHtml( zone.sid ) +
+					"<span class='irx-card-title'>" + OSApp.IrrigationExt.stationName( zone.sid ) + "</span>" +
 					OSApp.IrrigationExt.zoneSettingsButton( zone.sid ) + "</span>" +
 				"<span class='irx-badge irx-phase" + ( parseInt( zone.ph, 10 ) || 0 ) + "'>" + ( phases[ zone.ph ] || phases[ 0 ] ) + "</span>" +
 			"</div>" +
@@ -1267,6 +1300,10 @@ OSApp.IrrigationExt.zoneSettingsButton = function( sid ) {
 OSApp.IrrigationExt.editZoneStation = function( sid, redraw ) {
 	$( "html" ).off( "datarefresh.irxzone" ).one( "datarefresh.irxzone", redraw );
 	OSApp.Dashboard.editStation( sid, function( found ) {
+		if ( found ) {
+			OSApp.IrrigationExt.loadStationImages().then( redraw );
+			return;
+		}
 		if ( !found ) {
 			$( "html" ).off( "datarefresh.irxzone" );
 			OSApp.Errors.showError( OSApp.Language._( "The zone settings could not be opened. Open them from the station list." ) );

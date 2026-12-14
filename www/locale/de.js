@@ -2444,6 +2444,16 @@
     "Crop steering is switched off. No shots are given. Switch it on under main functions.": "Crop Steering ist ausgeschaltet. Es gibt keine Shots. Einschalten unter Hauptfunktionen.",
     "Crop steering is switched off. Switch it on under main functions and add a table with a substrate moisture sensor.": "Crop Steering ist ausgeschaltet. Schalten Sie es unter Hauptfunktionen ein und legen Sie einen Tisch mit Substratfeuchtesensor an.",
     "Zone settings": "Zoneneinstellungen",
-    "The zone settings could not be opened. Open them from the station list.": "Die Zoneneinstellungen ließen sich nicht öffnen. Bitte über die Stationsliste öffnen."
+    "The zone settings could not be opened. Open them from the station list.": "Die Zoneneinstellungen ließen sich nicht öffnen. Bitte über die Stationsliste öffnen.",
+    "Switching this off hides the station list and the programs from the start page and the menu. On request all programs are disabled; switched on again, they can be enabled again.": "Abwählen blendet Stationsliste und Programme auf der Startseite und im Menü aus. Auf Wunsch werden alle Programme deaktiviert; beim erneuten Auswählen lassen sie sich wieder aktivieren.",
+    "Disable all programs?": "Alle Programme deaktivieren?",
+    "Enabled programs: %s. Disabled, they no longer run by schedule. When the zones and programs are selected again, they can be enabled again.": "Aktive Programme: %s. Deaktiviert laufen sie nicht mehr nach Zeitplan. Werden Zonen und Programme wieder ausgewählt, lassen sie sich wieder aktivieren.",
+    "Disable programs": "Programme deaktivieren",
+    "Enable the programs again?": "Programme wieder aktivieren?",
+    "Programs disabled when the zones and programs were deselected: %s.": "Beim Abwählen von Zonen und Programmen deaktivierte Programme: %s.",
+    "Enable programs": "Programme aktivieren",
+    "Leave them disabled": "Deaktiviert lassen",
+    "Programs enabled": "Programme aktiviert",
+    "Programs disabled": "Programme deaktiviert"
   }
 }
