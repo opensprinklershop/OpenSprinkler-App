@@ -49,6 +49,7 @@ cacheFiles = cacheFiles.concat([
 	"/js/modules/groups.js",
 	"/js/modules/import-export.js",
 	"/js/modules/irrigation-ext.js",
+	"/js/modules/crop-steering-main.js",
 	"/js/modules/language.js",
 	"/js/modules/logs.js",
 	"/js/modules/network.js",

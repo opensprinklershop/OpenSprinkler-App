@@ -398,6 +398,13 @@ OSApp.Firmware.sendToOS = function( dest, type, options ) {
 				return $.Deferred().reject( data );
 			}
 
+			// Irrigation extensions (/wb, /lk, /cg, /fs): hand the error reply on as it
+			// is. OSApp.IrrigationExt.request() rejects it and shows the message for
+			// the code; without this a read request ended in an empty reply here.
+			if ( /\/(?:wb|lk|cg|fs)\?/.test( dest ) ) {
+				return data;
+			}
+
 			// Handle incorrect password
 			if ( data.result === 2 ) {
 				if ( isChange ) {
