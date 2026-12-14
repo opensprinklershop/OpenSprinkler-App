@@ -453,7 +453,8 @@ OSApp.UIDom.showHomeMenu = ( function() {
 				"<li><a href='#statistics'>" + OSApp.Language._( "Statistics" ) + "</a></li>" +
 				"<li><a href='#preview' class='squeeze'>" + OSApp.Language._( "Preview Programs" ) + "</a></li>" +
 				"<li><a href='#logs'>" + OSApp.Language._( "View Logs" ) + "</a></li>" +
-				( OSApp.Supported.sensors() ? "<li><a href='#sensor-logs'>" + OSApp.Language._( "Sensor Logs" ) + "</a></li>" : "" ) +
+				// On OpenSprinklerShop firmware (ASB) the sensor chart shows the same log and more
+				( OSApp.Supported.sensors() && !OSApp.Analog.checkAnalogSensorAvail() ? "<li><a href='#sensor-logs'>" + OSApp.Language._( "Sensor Logs" ) + "</a></li>" : "" ) +
 				"<li data-role='list-divider'>" + OSApp.Language._( "Programs and Settings" ) + "</li>" +
 				"<li><a href='#raindelay'>" + OSApp.Language._( "Change Rain Delay" ) + "</a></li>" +
 				( OSApp.Supported.pausing() ?
@@ -1437,7 +1438,8 @@ OSApp.UIDom.goHome = function( firstLoad ) {
 			"#statistics": true,
 			"#analogsensorconfig": OSApp.Analog && OSApp.Analog.checkAnalogSensorAvail && OSApp.Analog.checkAnalogSensorAvail(),
 			"#analogsensorchart": OSApp.Analog && OSApp.Analog.checkAnalogSensorAvail && OSApp.Analog.checkAnalogSensorAvail(),
-			"#sensor-logs": OSApp.Supported && OSApp.Supported.sensors && OSApp.Supported.sensors()
+			"#sensor-logs": OSApp.Supported && OSApp.Supported.sensors && OSApp.Supported.sensors() &&
+				!( OSApp.Analog && OSApp.Analog.checkAnalogSensorAvail && OSApp.Analog.checkAnalogSensorAvail() )
 		};
 
 		if ( hash && allowed[ hash ] ) {
