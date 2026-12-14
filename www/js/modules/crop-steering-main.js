@@ -631,7 +631,7 @@ OSApp.CropSteeringMain.zoneHtml = function( zone, now, trace ) {
 
 	html = "<section class='csm-card csm-zone'>" +
 		"<div class='csm-head csm-head-top'>" +
-			"<div><h2 class='csm-zone-name'>" + ext.stationName( zone.sid ) + "</h2>" +
+			"<div><div class='csm-zone-title'><h2 class='csm-zone-name'>" + ext.stationName( zone.sid ) + "</h2>" + ext.zoneSettingsButton( zone.sid ) + "</div>" +
 				"<div class='csm-sub'>" + _( "Station" ) + " " + ( zone.sid + 1 ) + " · " + _( "Sensor" ) + " " + ext.sensorName( zone.sn ) + "</div></div>" +
 			"<span class='csm-pill csm-ph" + phase + "'>" + phases[ phase ] + "</span>" +
 		"</div>";
@@ -898,7 +898,7 @@ OSApp.CropSteeringMain.render = function( page ) {
 		return;
 	}
 	if ( !data.en ) {
-		body.html( main.emptyHtml( _( "Crop steering is switched off. Switch it on in the setup and add a table with a substrate moisture sensor." ) ) );
+		body.html( main.emptyHtml( _( "Crop steering is switched off. Switch it on under main functions and add a table with a substrate moisture sensor." ) ) );
 		return;
 	}
 	if ( !zones.length ) {
@@ -1139,6 +1139,13 @@ OSApp.CropSteeringMain.bindEvents = function( page ) {
 
 	page.on( "click", ".csm-link-functions", function() {
 		OSApp.UIDom.changePage( "#mainfunctions" );
+		return false;
+	} );
+
+	page.on( "click", ".irx-zone-settings", function() {
+		OSApp.IrrigationExt.editZoneStation( parseInt( $( this ).data( "sid" ), 10 ), function() {
+			OSApp.CropSteeringMain.render( page );
+		} );
 		return false;
 	} );
 

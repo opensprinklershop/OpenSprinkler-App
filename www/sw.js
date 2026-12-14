@@ -299,8 +299,10 @@ self.addEventListener("fetch", function (e) {
 
         // Code and translations change with every deploy; serve them Network-First
         // so a single reload picks up the new build (falls back to cache offline).
-        // Other static assets (css/img/vendor) stay Stale-While-Revalidate for speed.
-        var isFreshFirst = pathname.startsWith("/js/") || pathname.startsWith("/locale/");
+        // Other static assets (img/vendor) stay Stale-While-Revalidate for speed.
+        // Styles too: page markup comes from the scripts, so an old cached main.css
+        // next to new scripts leaves new pages unstyled.
+        var isFreshFirst = pathname.startsWith("/js/") || pathname.startsWith("/css/") || pathname.startsWith("/locale/");
 
         if (isStaticAsset && isFreshFirst) {
             e.respondWith(
