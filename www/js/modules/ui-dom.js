@@ -1445,6 +1445,9 @@ OSApp.UIDom.goHome = function( firstLoad ) {
 		var hash = window.location.hash || "";
 		var allowed = {
 			"#site-control": true,
+
+			// the station list stays reachable by bookmark, whatever the start page is
+			"#sprinklers": true,
 			"#programs": true,
 			"#addprogram": true,
 			"#manual": true,
