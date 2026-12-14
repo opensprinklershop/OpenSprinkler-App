@@ -20,6 +20,12 @@ BUILD_TS=$(date +%Y%m%d%H%M%S)
 sed -i -E "s/OpenSprinkler-v[0-9]{14}/OpenSprinkler-v__BUILD_TIMESTAMP__/g" www/sw.js
 sed -i "s/__BUILD_TIMESTAMP__/$BUILD_TS/g" www/sw.js
 
+# Stamp the stylesheet links in index.html with the build timestamp, so a phone or
+# browser never combines new scripts with a cached old main.css/analog.css. Same
+# self-heal as for sw.js: an interrupted build leaves a 14 digit stamp behind.
+sed -i -E "s/(css\/(main|analog)\.css)\?v=[0-9]{14}/\1?v=__CSS_BUILD__/g" www/index.html
+sed -i "s/__CSS_BUILD__/$BUILD_TS/g" www/index.html
+
 #cd www/js
 #cat jquery.js libs.js main.js analog.js apexcharts.min.js >app.js
 #cd ..
@@ -32,6 +38,9 @@ chown stefan:www platforms/* -R
 
 # Restore sw.js build timestamp placeholder for source control
 sed -i "s/OpenSprinkler-v$BUILD_TS/OpenSprinkler-v__BUILD_TIMESTAMP__/g" www/sw.js
+
+# Restore the stylesheet placeholder in index.html for source control
+sed -i -E "s/(css\/(main|analog)\.css)\?v=$BUILD_TS/\1?v=__CSS_BUILD__/g" www/index.html
 
 # Restore main.js appVersion placeholder for source control
 sed -i "s/appVersion: '$APP_VERSION'/appVersion: '0.0.0'/g" www/js/main.js

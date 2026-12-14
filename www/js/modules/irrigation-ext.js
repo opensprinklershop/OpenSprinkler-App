@@ -703,7 +703,8 @@ OSApp.IrrigationExt.wbStateHtml = function( data ) {
 
 		html += "<div class='irx-card irx-zone' data-index='" + i + "'>" +
 			"<div class='irx-card-head'>" +
-				"<span class='irx-card-title'>" + OSApp.IrrigationExt.stationName( zone.sid ) + "</span>" +
+				"<span class='irx-card-name'><span class='irx-card-title'>" + OSApp.IrrigationExt.stationName( zone.sid ) + "</span>" +
+					OSApp.IrrigationExt.zoneSettingsButton( zone.sid ) + "</span>" +
 				"<span class='irx-badge " + state + "'>" + ( due ? _( "Irrigation due" ) : _( "Enough water" ) ) + "</span>" +
 			"</div>" +
 			"<div class='irx-bar " + state + "'>" +
@@ -807,6 +808,13 @@ OSApp.IrrigationExt.displayWaterBalance = function() {
 
 	page.on( "click", ".irx-wb-add", function() {
 		OSApp.IrrigationExt.wbEditZone( page, page.data( "irx" ), -1 );
+		return false;
+	} );
+
+	page.on( "click", ".irx-zone-settings", function() {
+		OSApp.IrrigationExt.editZoneStation( parseInt( $( this ).data( "sid" ), 10 ), function() {
+			OSApp.IrrigationExt.wbRefresh( page, false );
+		} );
 		return false;
 	} );
 
@@ -1197,8 +1205,10 @@ OSApp.IrrigationExt.cgStateHtml = function( data ) {
 		html = "",
 		i, zone, valid;
 
+	// Switched on and off only under main functions (#mainfunctions)
 	if ( !data.en ) {
-		html += OSApp.IrrigationExt.notice( _( "Crop steering is switched off. No shots are given." ) );
+		html += OSApp.IrrigationExt.notice( _( "Crop steering is switched off. No shots are given. Switch it on under main functions." ) +
+			" <a href='#' class='irx-cg-functions'>" + _( "Set up main functions" ) + "</a>" );
 	}
 
 	for ( i = 0; i < zones.length; i++ ) {
@@ -1207,7 +1217,8 @@ OSApp.IrrigationExt.cgStateHtml = function( data ) {
 
 		html += "<div class='irx-card irx-zone' data-index='" + i + "'>" +
 			"<div class='irx-card-head'>" +
-				"<span class='irx-card-title'>" + OSApp.IrrigationExt.stationName( zone.sid ) + "</span>" +
+				"<span class='irx-card-name'><span class='irx-card-title'>" + OSApp.IrrigationExt.stationName( zone.sid ) + "</span>" +
+					OSApp.IrrigationExt.zoneSettingsButton( zone.sid ) + "</span>" +
 				"<span class='irx-badge irx-phase" + ( parseInt( zone.ph, 10 ) || 0 ) + "'>" + ( phases[ zone.ph ] || phases[ 0 ] ) + "</span>" +
 			"</div>" +
 			"<div class='irx-phases'>" +
@@ -1242,11 +1253,33 @@ OSApp.IrrigationExt.cgStateHtml = function( data ) {
 	return html;
 };
 
-OSApp.IrrigationExt.cgSettingsHtml = function( data ) {
+// Gear button that opens the station dialog (name and zone parameters) of a station
+OSApp.IrrigationExt.zoneSettingsButton = function( sid ) {
+	var label = OSApp.Language._( "Zone settings" );
+
+	return "<a href='#' class='irx-zone-settings' data-sid='" + sid + "' role='button' aria-label='" + label + "' title='" + label + "'>" +
+		"<svg width='20' height='20' viewBox='0 0 24 24' aria-hidden='true'><circle cx='12' cy='12' r='3'/>" +
+		"<path d='M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'/></svg></a>";
+};
+
+// Opens the station dialog of the station list for a crop steering or water
+// balance zone and redraws the page once the controller has the new names
+OSApp.IrrigationExt.editZoneStation = function( sid, redraw ) {
+	$( "html" ).off( "datarefresh.irxzone" ).one( "datarefresh.irxzone", redraw );
+	OSApp.Dashboard.editStation( sid, function( found ) {
+		if ( !found ) {
+			$( "html" ).off( "datarefresh.irxzone" );
+			OSApp.Errors.showError( OSApp.Language._( "The zone settings could not be opened. Open them from the station list." ) );
+		}
+	} );
+};
+
+OSApp.IrrigationExt.cgSettingsHtml = function() {
 	var _ = OSApp.Language._;
 
+	// No switch here: crop steering is switched on and off under main functions,
+	// saving a zone keeps the state the controller reports (cgConfig copies en)
 	return "<div class='irx-card'>" +
-		"<label for='irx-cg-en'><input type='checkbox' data-mini='true' id='irx-cg-en'" + ( data.en ? " checked='checked'" : "" ) + ">" + _( "Enable crop steering" ) + "</label>" +
 		"<p class='irx-hint'>" + _( "Irrigation by substrate water content in phases: saturation shots from P1, maintenance shots until the end of the window, dryback outside of it. Shots appear in the log as program 253." ) + "</p>" +
 		"</div>";
 };
@@ -1258,7 +1291,7 @@ OSApp.IrrigationExt.cgRender = function( page, data, withSettings ) {
 
 	if ( withSettings || !body.find( ".irx-state" ).length ) {
 		body.html( "<div class='irx-settings'></div><div class='irx-state'></div>" );
-		body.find( ".irx-settings" ).html( OSApp.IrrigationExt.cgSettingsHtml( data ) );
+		body.find( ".irx-settings" ).html( OSApp.IrrigationExt.cgSettingsHtml() );
 	}
 	body.find( ".irx-state" ).html( OSApp.IrrigationExt.cgStateHtml( data ) );
 	body.enhanceWithin();
@@ -1316,10 +1349,11 @@ OSApp.IrrigationExt.displayCropSteering = function() {
 		return false;
 	} );
 
-	page.on( "change", "#irx-cg-en", function() {
-		var config = OSApp.IrrigationExt.cgConfig( page.data( "irx" ) );
-		config.en = $( this ).is( ":checked" ) ? 1 : 0;
-		OSApp.IrrigationExt.cgSave( page, config );
+	page.on( "click", ".irx-zone-settings", function() {
+		OSApp.IrrigationExt.editZoneStation( parseInt( $( this ).data( "sid" ), 10 ), function() {
+			OSApp.IrrigationExt.cgRefresh( page, false );
+		} );
+		return false;
 	} );
 
 	$.mobile.loading( "show" );

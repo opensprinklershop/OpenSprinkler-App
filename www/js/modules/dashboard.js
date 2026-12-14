@@ -1973,6 +1973,72 @@ OSApp.Dashboard.displayPage = function() {
 	return begin();
 };
 
+// Opens the station dialog of the station list (name and zone parameters) for one
+// station from another page, e.g. crop steering. When the station page is not in
+// the DOM it is built off screen: it is never shown, so its polling does not start,
+// and it is removed again once the dialog has closed. onDone( found ) runs after
+// the dialog closed, or at once with false when the station card was not found.
+OSApp.Dashboard.editStation = function( sid, onDone ) {
+	var zones = OSApp.ProgramView.Constants.SHOW_ZONES,
+		built = false,
+		tries = 0,
+		keep, seen, timer,
+		done = function( found ) {
+			if ( built && !$( "#sprinklers" ).hasClass( "ui-page-active" ) ) {
+				$( "#sprinklers" ).remove();
+			}
+			if ( typeof onDone === "function" ) {
+				onDone( found );
+			}
+		},
+		watch = function() {
+
+			// The dialog (#stn_attrib) removes itself when it closes or is saved
+			timer = setInterval( function() {
+				if ( $( "#stn_attrib" ).length ) {
+					seen = true;
+				} else if ( seen || ++tries > 50 ) {
+					clearInterval( timer );
+					done( true );
+				}
+			}, 200 );
+		},
+		open = function() {
+			var gear = $( "#sprinklers #attrib-" + sid );
+
+			if ( !gear.length ) {
+				if ( ++tries > 50 ) {
+					done( false );
+				} else {
+					setTimeout( open, 100 );
+				}
+				return;
+			}
+			tries = 0;
+			gear.trigger( "click" );
+			watch();
+		};
+
+	if ( !$( "#sprinklers" ).length ) {
+
+		// The dialog lives on the station cards: build them even when the
+		// station list is set to show programs only
+		if ( Object.hasOwn( localStorage, "displayOption" ) ) {
+			keep = localStorage.displayOption;
+			localStorage.displayOption = String( ( parseInt( keep, 10 ) || 0 ) | zones );
+		}
+		try {
+			OSApp.Dashboard.displayPage();
+		} finally {
+			if ( typeof keep !== "undefined" ) {
+				localStorage.displayOption = keep;
+			}
+		}
+		built = true;
+	}
+	open();
+};
+
 OSApp.Dashboard.updateWaterLevel = function() {
 	// Update the water level displayed on the dashboard
 	if ( !OSApp.currentSession.controller.options ) {
