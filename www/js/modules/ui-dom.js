@@ -461,6 +461,8 @@ OSApp.UIDom.showHomeMenu = ( function() {
 				"<li><a href='#statistics'>" + OSApp.Language._( "Statistics" ) + "</a></li>" +
 				"<li><a href='#preview' class='squeeze'>" + OSApp.Language._( "Preview Programs" ) + "</a></li>" +
 				"<li><a href='#logs'>" + OSApp.Language._( "View Logs" ) + "</a></li>" +
+				// An evaluation, so it sits with the logs here, not in the side menu
+				( OSApp.IrrigationExt && OSApp.IrrigationExt.isSupported() ? "<li><a href='#wateruse'>" + OSApp.Language._( "Water Use per Station" ) + "</a></li>" : "" ) +
 				// On OpenSprinklerShop firmware (ASB) the sensor chart shows the same log and more
 				( OSApp.Supported.sensors() && !OSApp.Analog.checkAnalogSensorAvail() ? "<li><a href='#sensor-logs'>" + OSApp.Language._( "Sensor Logs" ) + "</a></li>" : "" ) +
 				"<li data-role='list-divider'>" + OSApp.Language._( "Programs and Settings" ) + "</li>" +
