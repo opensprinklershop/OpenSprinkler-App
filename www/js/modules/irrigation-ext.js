@@ -703,7 +703,8 @@ OSApp.IrrigationExt.wbStateHtml = function( data ) {
 
 		html += "<div class='irx-card irx-zone' data-index='" + i + "'>" +
 			"<div class='irx-card-head'>" +
-				"<span class='irx-card-title'>" + OSApp.IrrigationExt.stationName( zone.sid ) + "</span>" +
+				"<span class='irx-card-name'><span class='irx-card-title'>" + OSApp.IrrigationExt.stationName( zone.sid ) + "</span>" +
+					OSApp.IrrigationExt.zoneSettingsButton( zone.sid ) + "</span>" +
 				"<span class='irx-badge " + state + "'>" + ( due ? _( "Irrigation due" ) : _( "Enough water" ) ) + "</span>" +
 			"</div>" +
 			"<div class='irx-bar " + state + "'>" +
@@ -807,6 +808,13 @@ OSApp.IrrigationExt.displayWaterBalance = function() {
 
 	page.on( "click", ".irx-wb-add", function() {
 		OSApp.IrrigationExt.wbEditZone( page, page.data( "irx" ), -1 );
+		return false;
+	} );
+
+	page.on( "click", ".irx-zone-settings", function() {
+		OSApp.IrrigationExt.editZoneStation( parseInt( $( this ).data( "sid" ), 10 ), function() {
+			OSApp.IrrigationExt.wbRefresh( page, false );
+		} );
 		return false;
 	} );
 
@@ -1254,8 +1262,8 @@ OSApp.IrrigationExt.zoneSettingsButton = function( sid ) {
 		"<path d='M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'/></svg></a>";
 };
 
-// Opens the station dialog of the station list for a crop steering zone and
-// redraws the page once the controller has the new names
+// Opens the station dialog of the station list for a crop steering or water
+// balance zone and redraws the page once the controller has the new names
 OSApp.IrrigationExt.editZoneStation = function( sid, redraw ) {
 	$( "html" ).off( "datarefresh.irxzone" ).one( "datarefresh.irxzone", redraw );
 	OSApp.Dashboard.editStation( sid, function( found ) {
