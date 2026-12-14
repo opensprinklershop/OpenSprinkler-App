@@ -2120,6 +2120,27 @@
     "Irrigation System device type (Matter 1.5)": "Gerätetyp Bewässerungssystem (Matter 1.5)",
     "Changes take effect after a restart of the controller. Irrigation System and On/Off plugs cannot be combined.": "Änderungen werden nach einem Neustart des Controllers wirksam. Bewässerungssystem und Ein/Aus-Steckdosen lassen sich nicht kombinieren.",
     "Save Device Types": "Gerätetypen speichern",
-    "Matter device types saved. Restart the controller to apply them.": "Matter-Gerätetypen gespeichert. Zum Übernehmen den Controller neu starten."
+    "Matter device types saved. Restart the controller to apply them.": "Matter-Gerätetypen gespeichert. Zum Übernehmen den Controller neu starten.",
+    "Coco coir": "Kokos",
+    "Peat": "Torf",
+    "Rock wool": "Steinwolle",
+    "Grow soil": "Grow-Erde",
+    "Potting soil": "Blumenerde",
+    "Living soil": "Living Soil",
+    "Bark": "Rinde",
+    "Perlite": "Perlite",
+    "Pumice": "Bims",
+    "Expanded clay": "Blähton",
+    "Sand": "Sand",
+    "Mineral soil (factory calibration)": "Mineralboden (Werkskalibrierung)",
+    "Please select": "Bitte wählen",
+    "None (20 °C)": "Keiner (20 °C)",
+    "Substrate": "Substrat",
+    "Permittivity sensor": "Permittivitäts-Sensor",
+    "Substrate temperature sensor": "Temperatursensor im Substrat",
+    "Permittivity of the dry substrate": "Permittivität des trockenen Substrats",
+    "Porosity %": "Porosität %",
+    "Please select the permittivity sensor": "Bitte den Permittivitäts-Sensor auswählen",
+    "Converts the permittivity of a SMT100 (permittivity mode) into the water content of the substrate. The factory value of the SMT100 is calibrated for mineral soil and reads far too low in peat, coco coir or rock wool. The presets are typical values; for best accuracy choose Custom and enter the permittivity measured in the dry substrate.": "Rechnet die Permittivität eines SMT100 (Permittivitäts-Modus) in den Wassergehalt des Substrats um. Der Werkswert des SMT100 ist für Mineralböden kalibriert und zeigt in Torf, Kokos oder Steinwolle viel zu niedrige Werte. Die Voreinstellungen sind typische Richtwerte; am genauesten wird es mit „Benutzerdefiniert“ und der im trockenen Substrat gemessenen Permittivität."
   }
 }
