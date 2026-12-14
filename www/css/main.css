@@ -4865,3 +4865,54 @@ html.theme-dark .swz-field select option {
     text-align: right;
     overflow-wrap: anywhere;
 }
+.swz-details summary {
+    min-height: 28px;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 28px;
+    cursor: pointer;
+}
+.swz-details ul {
+    margin: 8px 0 0;
+    padding-left: 18px;
+}
+.swz-details li,
+.swz-details p {
+    margin: 0 0 6px;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--csm-soft);
+}
+.swz-details.swz-inline summary {
+    font-size: 13px;
+    color: var(--csm-green);
+}
+.swz-details.swz-inline p {
+    margin-top: 6px;
+}
+
+/* Sensor editor: calibration points of the substrate moisture sensor */
+.substrate-cal-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(128, 128, 128, 0.3);
+    font-size: 14px;
+}
+.substrate-cal-row a {
+    flex: 0 0 auto;
+    padding: 6px 4px;
+    font-size: 13px;
+}
+.substrate-cal-add {
+    margin-top: 8px;
+}
+.substrate-cal-misfit {
+    font-weight: 700;
+    color: #c0392b;
+}
+html.theme-dark .substrate-cal-misfit {
+    color: #f29b8f;
+}

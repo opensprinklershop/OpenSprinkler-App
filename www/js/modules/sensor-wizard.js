@@ -157,19 +157,65 @@ OSApp.SensorWizard.checkAddressStep = function( state, sensors ) {
 	return "";
 };
 
-// Parameters of the /sa call; null when the address is left alone
+// Parameters of the /sa call that writes the address; null when nothing has
+// to be written. A new sensor whose address was read before (state.found) is
+// addressed directly instead of by broadcast.
 OSApp.SensorWizard.addressParams = function( state ) {
 	var mode = OSApp.SensorWizard.addressMode( state ),
+		found = typeof state.found === "number" ? state.found : null,
 		params;
 
-	if ( mode === "keep" ) {
+	if ( mode === "keep" || ( mode === "broadcast" && found === state.target ) ) {
 		return null;
 	}
 	params = { nr: state.nr.perm, id: state.target };
 	if ( mode === "targeted" ) {
 		params.from = state.current;
+	} else if ( found !== null ) {
+		params.from = found;
 	}
 	return params;
+};
+
+// Parameters of the /sa call that only reads: without an address the one
+// sensor on the bus is asked for its address (broadcast, changes nothing),
+// with an address the call tells whether a sensor answers there.
+OSApp.SensorWizard.findParams = function( nr, address ) {
+	var params = { nr: nr, find: 1 };
+
+	if ( address !== undefined && address !== null ) {
+		params.from = address;
+	}
+	return params;
+};
+
+// The parts of the address work in their order: "find" (look for the sensor),
+// "free" (nobody answers at the new address), "addr" (write the address)
+OSApp.SensorWizard.addressPlan = function( state ) {
+	var mode = OSApp.SensorWizard.addressMode( state ),
+		plan = [];
+
+	if ( state.findSupported === true ) {
+		plan.push( "find" );
+		if ( mode !== "keep" ) {
+			plan.push( "free" );
+		}
+	}
+	if ( mode !== "keep" ) {
+		plan.push( "addr" );
+	}
+	return plan;
+};
+
+// The sensor list without the sensors this run of the assistant has created
+OSApp.SensorWizard.foreignSensors = function( sensors, state ) {
+	var own = ( state.created || [] ).map( function( kind ) {
+			return state.nr[ kind ];
+		} );
+
+	return ( sensors || [] ).filter( function( sensor ) {
+		return sensor && own.indexOf( sensor.nr ) === -1;
+	} );
 };
 
 // Parameters of the /sc call that creates one of the sensors: "perm", "temp" or "moist"
@@ -201,6 +247,10 @@ OSApp.SensorWizard.sensorParams = function( kind, state ) {
 		params.psn = state.nr.perm;
 		params.tsn = state.nr.temp;
 		params.sub = state.sub;
+
+		// Water bound in peat or coco does not follow the temperature curve of
+		// free water: new sensors start without that correction
+		params.tc = 0;
 		if ( state.sub === 255 ) {
 			params.edry = state.edry;
 			params.por = state.por;
@@ -318,6 +368,12 @@ OSApp.SensorWizard.failureMessage = function( what, reply ) {
 	var _ = OSApp.Language._,
 		code = reply && typeof reply === "object" && typeof reply.result === "number" ? reply.result : null;
 
+	if ( what === "find" && code === 16 ) {
+		return _( "No sensor answered, or several sensors answered at once. Disconnect all other sensors from the bus, check the wiring and the power supply and try again." ) + " (Error 16)";
+	}
+	if ( what === "findAt" && code === 16 ) {
+		return _( "No sensor answers at this address. Check the address, the wiring and the power supply of the sensor." ) + " (Error 16)";
+	}
 	if ( what === "address" && code === 16 ) {
 		return _( "The sensor did not answer or the bus is busy. Check the wiring and the power supply of the sensor and try again." ) + " (Error 16)";
 	}
@@ -354,12 +410,21 @@ OSApp.SensorWizard.detect = function() {
 	var wizard = OSApp.SensorWizard,
 		state = wizard._state,
 		defer = $.Deferred(),
-		pending = 2,
+		pending = 3,
 		step = function() {
 			if ( --pending === 0 ) {
 				defer.resolve();
 			}
 		};
+
+	// Reading an address ("find"): asked the same harmless way
+	wizard.call( "sa", { nr: 0, find: 1, from: 999 } ).then( function() {
+		state.findSupported = false;
+		step();
+	}, function( reply ) {
+		state.findSupported = !!reply && typeof reply === "object" && reply.result === 17;
+		step();
+	} );
 
 	OSApp.Analog.getSupportedSensorTypes( true ).then( function( types ) {
 		state.type70 = ( Array.isArray( types ) ? types : [] ).some( function( type ) {
@@ -474,6 +539,9 @@ OSApp.SensorWizard.newState = function( options ) {
 		current: 1,
 		alone: false,
 		fromSupported: null,
+		findSupported: null,
+		found: null,				// address the sensor answered with
+		permId: null,				// address the permittivity sensor was created with
 		type70: null,
 		nr: { perm: 0, temp: 0, moist: 0 },
 		names: { perm: "", temp: "", moist: "" },
@@ -518,7 +586,12 @@ OSApp.SensorWizard.runCreate = function( page ) {
 		create = function( kind, next ) {
 			start( kind );
 			wizard.call( "sc", wizard.sensorParams( kind, state ) ).then( function() {
-				state.created.push( kind );
+				if ( state.created.indexOf( kind ) === -1 ) {
+					state.created.push( kind );
+				}
+				if ( kind === "perm" ) {
+					state.permId = wizard.finalAddress( state );
+				}
 				state.done[ kind ] = true;
 				next();
 			}, function( reply ) {
@@ -546,7 +619,7 @@ OSApp.SensorWizard.runCreate = function( page ) {
 				create( "temp", read );
 			}
 		},
-		address = function() {
+		write = function() {
 			var params = wizard.addressParams( state );
 
 			if ( state.done.addr || params === null ) {
@@ -568,6 +641,50 @@ OSApp.SensorWizard.runCreate = function( page ) {
 			}, function( reply ) {
 				wizard.fail( page, "addr", wizard.failureMessage( "address", reply ) );
 			} );
+		},
+
+		// Nobody may answer at the new address before it is written
+		free = function() {
+			if ( state.findSupported !== true || state.done.free || wizard.addressParams( state ) === null ) {
+				state.done.free = true;
+				write();
+				return;
+			}
+			start( "free" );
+			wizard.call( "sa", wizard.findParams( state.nr.perm, state.target ), wizard.ADDRESS_TIMEOUT ).then( function() {
+				wizard.fail( page, "free", _( "A sensor already answers at address %to%. Choose another address." ).replace( "%to%", state.target ) );
+			}, function( reply ) {
+				if ( reply && typeof reply === "object" && reply.result === 16 ) {
+					state.done.free = true;
+					write();
+				} else {
+					wizard.fail( page, "free", wizard.failureMessage( "address", reply ) );
+				}
+			} );
+		},
+
+		// Look for the sensor first: reading changes nothing on the bus
+		address = function() {
+			var mode = wizard.addressMode( state );
+
+			if ( state.findSupported !== true || state.done.find ) {
+				free();
+				return;
+			}
+			start( "find" );
+			wizard.call( "sa", wizard.findParams( state.nr.perm, mode === "broadcast" ? null : state.current ), wizard.ADDRESS_TIMEOUT ).then( function( reply ) {
+				var found = wizard.parseAddress( reply && reply.addr );
+
+				if ( found === null ) {
+					wizard.fail( page, "find", wizard.failureMessage( mode === "broadcast" ? "find" : "findAt", { result: 16 } ) );
+					return;
+				}
+				state.found = found;
+				state.done.find = true;
+				free();
+			}, function( reply ) {
+				wizard.fail( page, "find", wizard.failureMessage( mode === "broadcast" ? "find" : "findAt", reply ) );
+			} );
 		};
 
 	if ( state.busy ) {
@@ -577,7 +694,13 @@ OSApp.SensorWizard.runCreate = function( page ) {
 	state.step = 2;
 
 	if ( state.done.perm ) {
-		address();
+
+		// The address was changed on the first step after the sensor was created
+		if ( state.permId !== wizard.finalAddress( state ) ) {
+			create( "perm", address );
+		} else {
+			address();
+		}
 		return;
 	}
 
@@ -586,7 +709,7 @@ OSApp.SensorWizard.runCreate = function( page ) {
 	wizard.reloadSensors().then( function( sensors ) {
 		var nrs = wizard.nextSensorNrs( sensors, 3, wizard.MIN_NR );
 
-		if ( wizard.addressMode( state ) !== "keep" && wizard.addressUsers( sensors, state.target ).length ) {
+		if ( wizard.addressMode( state ) !== "keep" && wizard.addressUsers( wizard.foreignSensors( sensors, state ), state.target ).length ) {
 			state.step = 1;
 			wizard.fail( page, "form", wizard.checkMessage( "taken" ) );
 			return;
@@ -794,7 +917,7 @@ OSApp.SensorWizard.addressHtml = function() {
 		"<p class='csm-text'>" + _( "Connect the Truebner SMT100 to the RS485 port of the controller. The assistant sets its Modbus address and creates the sensors for permittivity, temperature and substrate moisture." ) + "</p>" +
 		wizard.fieldHtml( "swz-name", _( "Name of the measuring point" ), state.name, "type='text' maxlength='24' autocomplete='off'" ) +
 		"<p class='csm-hint'>" + _( "The sensors are named after it, for example:" ) + " " + ext.esc( wizard.sensorNames( state.name || _( "Grow table" ) ).moist ) + "</p>" +
-		"</section>";
+		"</section>" + wizard.installHtml();
 
 	html += "<section class='csm-card'>" +
 		"<div class='csm-head'><h2>" + _( "Address on the RS485 bus" ) + "</h2></div>" +
@@ -809,11 +932,13 @@ OSApp.SensorWizard.addressHtml = function() {
 			"<div class='csm-alert swz-warn" + ( others.length ? " swz-strong" : "" ) + "' role='note'>" +
 				"<svg width='20' height='20' viewBox='0 0 24 24' aria-hidden='true'><path d='M12 9v4M12 17h.01'/><path d='M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z'/></svg>" +
 				"<span><b>" + _( "Broadcast: only this one sensor may be connected to the bus." ) + "</b> " +
+				_( "Disconnect all other Truebner sensors from the bus first." ) + " " +
 				_( "Otherwise all Truebner sensors on the bus get the same address." ) +
 				( others.length ? " " + _( "According to the sensor list these RS485 sensors are on this controller. Disconnect them first:" ) + "<ul>" + list + "</ul>" : "" ) +
 				"</span></div>" +
 			"<label class='csm-check'><input type='checkbox' data-role='none' class='swz-alone'" + ( state.alone ? " checked='checked'" : "" ) + ">" +
-				"<span>" + _( "Only this sensor is connected" ) + "</span></label>";
+				"<span>" + _( "All other Truebner sensors are disconnected: only this sensor is connected" ) + "</span></label>" +
+			( state.findSupported === true ? "<p class='csm-hint'>" + _( "The assistant first reads the address the sensor has now. Reading changes nothing on the sensor." ) + "</p>" : "" );
 	} else {
 		html += wizard.fieldHtml( "swz-current", _( "Current address" ), state.current, number ) +
 			wizard.radioHtml( "swz-action", "keep", state.action, _( "Keep the address" ),
@@ -828,6 +953,32 @@ OSApp.SensorWizard.addressHtml = function() {
 	html += "</section>" + wizard.errorHtml() +
 		wizard.buttonsHtml( _( "Create sensors" ), "swz-create" );
 	return html;
+};
+
+// Short notes on where and how the sensor goes into the substrate
+OSApp.SensorWizard.installHtml = function() {
+	var _ = OSApp.Language._,
+		notes = [
+			_( "The sensor measures about one litre around it: use a pot or block of at least 1 litre with at least 5 cm of substrate on every side. Small rockwool cubes are too small." ),
+			_( "No air gaps: press the substrate firmly against the sensor." ),
+			_( "Coarse material (coco chips, expanded clay) distorts the reading; coco is uncertain." ),
+			_( "Insert the sensor horizontally and on edge, so that no water stands on it." ),
+			_( "The black housing holds the temperature probe: it has to be in the substrate too." ),
+			_( "No cable joint below the surface." ),
+			_( "Below freezing there is no valid moisture reading." )
+		];
+
+	return "<details class='csm-card swz-details'><summary>" + _( "Installation notes" ) + "</summary><ul><li>" + notes.join( "</li><li>" ) + "</li></ul></details>";
+};
+
+// What limits the accuracy of the moisture reading
+OSApp.SensorWizard.accuracyHtml = function() {
+	var _ = OSApp.Language._;
+
+	return "<details class='swz-details swz-inline'><summary>" + _( "Accuracy and fertiliser (EC)" ) + "</summary><p>" +
+		_( "A high EC (nutrient solution of 2 to 4 mS/cm) raises the measured permittivity; the sensor does not correct that. For exact values calibrate the substrate moisture sensor with your own nutrient solution (sensor editor, calibration with measuring points)." ) + " " +
+		_( "Accuracy according to the data sheet: ±3 % with the factory calibration (mineral soils), ±1 % with a calibration for the material." ) +
+		"</p></details>";
 };
 
 OSApp.SensorWizard.logItem = function( part, text ) {
@@ -847,7 +998,8 @@ OSApp.SensorWizard.readingText = function( kind ) {
 	if ( !sensor ) {
 		return "";
 	}
-	return labels[ kind ] + " " + OSApp.IrrigationExt.num( sensor.data, 1 ) +
+	// Some firmware paths report the permittivity times 100 (water is about 80)
+	return labels[ kind ] + " " + OSApp.IrrigationExt.num( kind === "perm" && sensor.data > 100 ? sensor.data / 100 : sensor.data, kind === "perm" ? 2 : 1 ) +
 		( kind !== "perm" && sensor.unit ? " " + OSApp.IrrigationExt.esc( sensor.unit ) : "" );
 };
 
@@ -858,25 +1010,38 @@ OSApp.SensorWizard.sensorsHtml = function() {
 		state = wizard._state,
 		mode = wizard.addressMode( state ),
 		no = _( "No." ),
-		addressText = mode === "broadcast" ? _( "Set address %to% by broadcast" ).replace( "%to%", state.target ) :
-			( mode === "targeted" ? _( "Change the address from %from% to %to%" ).replace( "%from%", state.current ).replace( "%to%", state.target ) :
-				_( "Keep address %to%" ).replace( "%to%", state.current ) ),
+		plan = wizard.addressPlan( state ),
+		found = typeof state.found === "number" ? state.found : null,
+		change = function( from ) {
+			return _( "Change the address from %from% to %to%" ).replace( "%from%", from ).replace( "%to%", state.target );
+		},
+		addressText = mode === "targeted" ? change( state.current ) :
+			( mode === "keep" ? _( "Keep address %to%" ).replace( "%to%", state.current ) :
+				( found === null ? _( "Set address %to% by broadcast" ).replace( "%to%", state.target ) :
+					( found === state.target ? _( "Address %to% is already set" ).replace( "%to%", state.target ) : change( found ) ) ) ),
+		findText = state.done.find ? "<b>" + _( "Found: sensor with address %to%" ).replace( "%to%", found ) + "</b>" :
+			( mode === "broadcast" ? _( "Look for the sensor" ) : _( "Look for the sensor at address %to%" ).replace( "%to%", state.current ) ),
+		back = state.error && [ "find", "free", "addr" ].indexOf( state.error.part ) !== -1,
 		html, more = "";
 
 	html = "<section class='csm-card'>" +
 		"<div class='csm-head'><h2>" + _( "Create the sensors" ) + "</h2></div>" +
 		"<ul class='swz-log'>" +
 			wizard.logItem( "perm", ext.esc( state.names.perm ) + " (" + no + " " + state.nr.perm + ")" ) +
-			wizard.logItem( "addr", addressText ) +
+			( plan.indexOf( "find" ) !== -1 ? wizard.logItem( "find", findText ) : "" ) +
+			( plan.indexOf( "free" ) !== -1 && !( mode === "broadcast" && found === state.target ) ? wizard.logItem( "free", _( "Check that address %to% is free" ).replace( "%to%", state.target ) ) : "" ) +
+			( plan.indexOf( "addr" ) !== -1 || plan.length === 0 ? wizard.logItem( "addr", addressText ) : "" ) +
 			wizard.logItem( "temp", ext.esc( state.names.temp ) + " (" + no + " " + state.nr.temp + ")" ) +
 			wizard.logItem( "read", _( "Check the measurement" ) ) +
 		"</ul>" +
 		( state.running === "addr" ? "<p class='csm-hint'>" + _( "Setting the address takes a few seconds." ) + "</p>" : "" ) +
+		( mode === "broadcast" && state.done.find ? "<p class='csm-hint swz-found-note'>" + _( "An answer does not prove that only one sensor is connected: with several sensors on the bus one of them may answer alone." ) + "</p>" : "" ) +
 		( state.done.read ? "<div class='csm-info swz-reading'><b>" + wizard.readingText( "perm" ) + " · " + wizard.readingText( "temp" ) + "</b></div>" : "" ) +
 		"</section>" + wizard.errorHtml();
 
 	if ( state.error ) {
 		more = "<a href='#' class='csm-btn swz-retry'>" + _( "Try again" ) + "</a>" +
+			( back ? "<a href='#' class='csm-btn swz-back'>" + _( "Change the address settings" ) + "</a>" : "" ) +
 			( state.error.part === "read" ? "<a href='#' class='csm-btn swz-skip'>" + _( "Continue anyway" ) + "</a>" : "" );
 	}
 	return html + wizard.buttonsHtml( state.done.read ? _( "Next" ) : "", "swz-to3", more );
@@ -904,7 +1069,8 @@ OSApp.SensorWizard.substrateHtml = function() {
 			html += "<label class='swz-field'><span>" + _( "Substrate" ) + "</span><select data-role='none' class='swz-sub'>" + options + "</select></label>" +
 				( state.sub === 255 ?
 					wizard.fieldHtml( "swz-edry", _( "Permittivity of the dry substrate (1 to 30)" ), state.edry, "type='number' inputmode='decimal' min='1' max='30' step='any'" ) +
-					wizard.fieldHtml( "swz-por", _( "Porosity (1 to 100 %)" ), state.por, "type='number' inputmode='decimal' min='1' max='100' step='any'" ) : "" );
+					wizard.fieldHtml( "swz-por", _( "Porosity (1 to 100 %)" ), state.por, "type='number' inputmode='decimal' min='1' max='100' step='any'" ) : "" ) +
+				wizard.accuracyHtml();
 		}
 	} else {
 		html += OSApp.IrrigationExt.notice( _( "This controller firmware does not know the substrate curves yet. The moisture sensor of the SMT100 with its factory calibration for mineral soil is created instead. The substrate curves come with a newer firmware." ), "irx-warn" );
@@ -1170,7 +1336,7 @@ OSApp.SensorWizard.bindEvents = function( page ) {
 			code;
 
 		wizard.readForm( page );
-		code = wizard.checkAddressStep( state, OSApp.IrrigationExt.getSensors() );
+		code = wizard.checkAddressStep( state, wizard.foreignSensors( OSApp.IrrigationExt.getSensors(), state ) );
 		if ( code ) {
 			state.error = { part: "form", text: wizard.checkMessage( code ) };
 			wizard.render( page );
@@ -1178,6 +1344,20 @@ OSApp.SensorWizard.bindEvents = function( page ) {
 			state.error = null;
 			wizard.runCreate( page );
 		}
+		return false;
+	} );
+
+	// Back to the first step after the address work failed: what was found
+	// out about the bus is asked again
+	page.on( "click", ".swz-back", function() {
+		var state = wizard._state;
+
+		state.error = null;
+		state.step = 1;
+		state.found = null;
+		delete state.done.find;
+		delete state.done.free;
+		wizard.render( page );
 		return false;
 	} );
 
