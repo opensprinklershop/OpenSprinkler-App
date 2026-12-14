@@ -97,6 +97,7 @@ OSApp.Analog = {
 		SENSOR_FYTA_TEMPERATURE         : 61,  // FYTA temperature sensor
 		SENSOR_GARDENA_MOISTURE         : 62,  // Gardena moisture sensor
 		SENSOR_GARDENA_TEMPERATURE      : 63,  // Gardena temperature sensor
+		SENSOR_SUBSTRATE_VWC            : 70,  // VWC of a growing medium computed from a permittivity sensor (firmware substrate_model.h)
 
 	SENSOR_MQTT                     : 90, // subscribe to a MQTT server and query a value
 	SENSOR_REMOTE_JSON              : 92, // query a remote JSON URL and filter value
@@ -2478,6 +2479,9 @@ OSApp.Analog.isIPSensor = function(sensorType) {
 };
 
 OSApp.Analog.isIDNeeded = function(sensorType) {
+	if (sensorType == OSApp.Analog.Constants.SENSOR_SUBSTRATE_VWC) {
+		return false;
+	}
 	return sensorType < OSApp.Analog.Constants.SENSOR_OSPI_INTERNAL_TEMP || sensorType == OSApp.Analog.Constants.SENSOR_REMOTE ||
 		sensorType == OSApp.Analog.Constants.SENSOR_FYTA_MOISTURE ||
 		sensorType == OSApp.Analog.Constants.SENSOR_FYTA_TEMPERATURE ||
@@ -2491,6 +2495,199 @@ OSApp.Analog.isGardenaSensor = function(sensorType) {
 };
 
 //show and hide sensor editor fields
+// Substrate presets of SENSOR_SUBSTRATE_VWC (ids = firmware SubstrateId in substrate_model.h)
+OSApp.Analog.substrateList = function() {
+	var _ = OSApp.Language._;
+	return [
+		[ 2, _( "Coco coir" ) ],
+		[ 1, _( "Peat" ) ],
+		[ 5, _( "Rock wool" ) ],
+		[ 7, _( "Grow soil" ) ],
+		[ 8, _( "Potting soil" ) ],
+		[ 6, _( "Living soil" ) ],
+		[ 3, _( "Bark" ) ],
+		[ 4, _( "Perlite" ) ],
+		[ 10, _( "Pumice" ) ],
+		[ 11, _( "Expanded clay" ) ],
+		[ 9, _( "Sand" ) ],
+		[ 0, _( "Mineral soil (factory calibration)" ) ],
+		[ 255, _( "Custom" ) ]
+	];
+};
+
+// Calibration points of SENSOR_SUBSTRATE_VWC travel as text "e:v:t;e:v:t":
+// e = permittivity, v = water content in % by volume found by weighing,
+// t = temperature in °C (optional). At most SUBSTRATE_CAL_MAX points.
+OSApp.Analog.SUBSTRATE_CAL_MAX = 6;
+
+OSApp.Analog.parseCalPoints = function( text ) {
+	var points = [];
+
+	String( text === undefined || text === null ? "" : text ).split( ";" ).forEach( function( part ) {
+		var fields = part.split( ":" ),
+			e = parseFloat( fields[ 0 ] ),
+			v = parseFloat( fields[ 1 ] ),
+			t = fields.length > 2 && fields[ 2 ] !== "" ? parseFloat( fields[ 2 ] ) : null;
+
+		if ( fields.length < 2 || isNaN( e ) || isNaN( v ) || e < 1 || v < 0 || v > 100 || points.length >= OSApp.Analog.SUBSTRATE_CAL_MAX ) {
+			return;
+		}
+		points.push( { e: e, v: v, t: t === null || isNaN( t ) ? null : t } );
+	} );
+	return points;
+};
+
+OSApp.Analog.formatCalPoints = function( points ) {
+	var round = function( value ) {
+			return String( Math.round( value * 100 ) / 100 );
+		};
+
+	return ( points || [] ).slice( 0, OSApp.Analog.SUBSTRATE_CAL_MAX ).map( function( point ) {
+		return round( point.e ) + ":" + round( point.v ) + ( typeof point.t === "number" && !isNaN( point.t ) ? ":" + round( point.t ) : "" );
+	} ).join( ";" );
+};
+
+// The mixing exponent the firmware accepts (0.05 <= |alpha| <= 1), else null
+OSApp.Analog.validAlpha = function( value ) {
+	var alpha = typeof value === "number" ? value : parseFloat( String( value ).replace( ",", "." ) );
+
+	return isNaN( alpha ) || Math.abs( alpha ) < 0.05 || Math.abs( alpha ) > 1 ? null : alpha;
+};
+
+// The measuring point to add from the readings: permittivity sensor (or the
+// value the substrate sensor itself last used, nativedata = permittivity x 100),
+// optional temperature sensor, and the water content typed in.
+// Returns { point } or { error: "perm" | "value" | "full" }.
+OSApp.Analog.calPointFromReadings = function( points, perm, temp, value ) {
+	var v = typeof value === "number" ? value : parseFloat( String( value ).replace( ",", "." ) ),
+		e = perm && perm.data_ok ? ( perm.type === OSApp.Analog.Constants.SENSOR_SUBSTRATE_VWC ? perm.nativedata / 100 : perm.data ) : NaN;
+
+	// Some firmware paths report the SMT100 permittivity times 100; the
+	// substrate model normalises that the same way (water is about 80)
+	if ( typeof e === "number" && e > 100 ) {
+		e = e / 100;
+	}
+	if ( ( points || [] ).length >= OSApp.Analog.SUBSTRATE_CAL_MAX ) {
+		return { error: "full" };
+	}
+	if ( typeof e !== "number" || isNaN( e ) || e < 1 ) {
+		return { error: "perm" };
+	}
+	if ( isNaN( v ) || v < 0 || v > 100 ) {
+		return { error: "value" };
+	}
+	return { point: { e: Math.round( e * 100 ) / 100, v: v, t: temp && temp.data_ok && typeof temp.data === "number" ? Math.round( temp.data * 10 ) / 10 : null } };
+};
+
+// The controller could not fit the curve to the points: the dry permittivity
+// it would need lies below 1 and is held there
+OSApp.Analog.calPointsMisfit = function( sensor ) {
+	return !!sensor && Number( sensor.fn ) > 0 && typeof sensor.fed === "number" && sensor.fed <= 1;
+};
+
+OSApp.Analog.calPointsHtml = function( points ) {
+	var _ = OSApp.Language._,
+		num = function( value, digits ) {
+			return OSApp.IrrigationExt.num( value, digits );
+		},
+		html = "";
+
+	points.forEach( function( point, index ) {
+		html += "<div class='substrate-cal-row'><span>" + _( "Permittivity" ) + " " + num( point.e, 2 ) + " → " + num( point.v, 1 ) + " " + _( "% by volume" ) +
+			( point.t !== null ? " · " + num( point.t, 1 ) + " °C" : "" ) + "</span>" +
+			"<a href='#' class='substrate-cal-del' data-index='" + index + "' role='button'>" + _( "Delete" ) + "</a></div>";
+	} );
+	return html || "<p class='rain-desc smaller'>" + _( "No measuring points yet: the preset of the substrate is used." ) + "</p>";
+};
+
+OSApp.Analog.substrateEditorHtml = function(sensor) {
+	var _ = OSApp.Language._,
+		esc = OSApp.Utils.htmlEscape,
+		isNew = sensor.type !== OSApp.Analog.Constants.SENSOR_SUBSTRATE_VWC,
+		psn = isNew ? 0 : ( sensor.psn || 0 ),
+		tsn = isNew ? 0 : ( sensor.tsn || 0 ),
+		sub = ( isNew || sensor.sub === undefined ) ? 2 : sensor.sub,
+		edry = ( isNew || sensor.edry === undefined ) ? 1.1 : sensor.edry,
+		por = ( isNew || sensor.por === undefined ) ? 90 : sensor.por,
+		alpha = ( isNew || sensor.alpha === undefined ) ? 0.5 : sensor.alpha,
+
+		// An older configuration without the key was corrected; new sensors start without
+		tc = isNew ? 0 : ( sensor.tc === undefined ? 1 : sensor.tc ),
+		cal = isNew ? "" : OSApp.Analog.formatCalPoints( OSApp.Analog.parseCalPoints( sensor.cal ) ),
+		permOpts = "<option value='0'>" + _( "Please select" ) + "</option>",
+		tempOpts = "<option value='0'>" + _( "None (20 °C)" ) + "</option>",
+		subOpts = "",
+		list = OSApp.Analog.analogSensors || [],
+		subs = OSApp.Analog.substrateList(),
+		i, s, label;
+
+	for ( i = 0; i < list.length; i++ ) {
+		s = list[ i ];
+		if ( s.nr === sensor.nr || s.type === OSApp.Analog.Constants.SENSOR_SUBSTRATE_VWC ) {
+			continue;
+		}
+		label = s.nr + ": " + esc( s.name || "" );
+		if ( s.type === OSApp.Analog.Constants.SENSOR_SMT100_PMTY || s.unitid === 11 || s.nr === psn ) {
+			permOpts += "<option value='" + s.nr + "'" + ( s.nr === psn ? " selected" : "" ) + ">" + label + "</option>";
+		}
+		if ( s.unitid === 2 || s.unitid === 3 || s.nr === tsn ) {
+			tempOpts += "<option value='" + s.nr + "'" + ( s.nr === tsn ? " selected" : "" ) + ">" + label + "</option>";
+		}
+	}
+	for ( i = 0; i < subs.length; i++ ) {
+		subOpts += "<option value='" + subs[ i ][ 0 ] + "'" + ( subs[ i ][ 0 ] === sub ? " selected" : "" ) + ">" + subs[ i ][ 1 ] + "</option>";
+	}
+
+	return "<div class='substrate_container' style='display:none;'>" +
+		"<label for='sub'>" + _( "Substrate" ) + "</label>" +
+		"<select id='sub' data-mini='true'>" + subOpts + "</select>" +
+		"<label for='psn'>" + _( "Permittivity sensor" ) + "</label>" +
+		"<select id='psn' data-mini='true'>" + permOpts + "</select>" +
+		"<label for='tsn'>" + _( "Substrate temperature sensor" ) + "</label>" +
+		"<select id='tsn' data-mini='true'>" + tempOpts + "</select>" +
+		"<div class='substrate_custom' style='display:none; gap: 12px; flex-wrap: wrap;'>" +
+			"<div style='flex: 1; min-width: 120px;'><label for='edry'>" + _( "Permittivity of the dry substrate" ) + "</label>" +
+			"<input type='number' id='edry' data-mini='true' inputmode='decimal' step='0.01' min='1' max='30' value='" + edry + "'></div>" +
+			"<div style='flex: 1; min-width: 120px;'><label for='por'>" + _( "Porosity %" ) + "</label>" +
+			"<input type='number' id='por' data-mini='true' inputmode='decimal' step='1' min='1' max='100' value='" + por + "'></div>" +
+		"</div>" +
+		"<label for='alpha'>" + _( "Mixing exponent α" ) + "</label>" +
+		"<input type='number' id='alpha' data-mini='true' inputmode='decimal' step='0.01' min='-1' max='1' value='" + alpha + "'>" +
+		"<p class='rain-desc smaller'>" + _( "0.5 = CRIM (default), 0.33 = Looyenga. Allowed: 0.05 to 1." ) + "</p>" +
+		"<label for='tc'><input data-mini='true' id='tc' type='checkbox' " + ( tc ? "checked='checked'" : "" ) + ">" +
+			_( "Correct the permittivity of water by temperature" ) + "</label>" +
+		"<p class='rain-desc smaller'>" +
+		_( "The correction holds for free water only. Peat and coco bind much of their water: rather leave it off there. According to the manufacturer a general temperature compensation is not possible. Off = fixed 20 °C." ) +
+		"</p>" +
+		"<div class='substrate_cal'>" +
+			"<label>" + _( "Calibration with measuring points" ) + "</label>" +
+			"<input type='hidden' id='cal' value='" + esc( cal ) + "'>" +
+			"<div class='substrate-cal-list'>" + OSApp.Analog.calPointsHtml( OSApp.Analog.parseCalPoints( cal ) ) + "</div>" +
+			"<div class='substrate-cal-add'>" +
+				"<div><label for='calv'>" + _( "Water content found by weighing (% by volume)" ) + "</label>" +
+				"<input type='number' id='calv' data-mini='true' inputmode='decimal' step='0.1' min='0' max='100' value=''></div>" +
+				"<button data-mini='true' id='calcapture'>" + _( "Capture measuring point" ) + "</button>" +
+			"</div>" +
+			( !isNew && sensor.fn !== undefined ? "<p class='rain-desc smaller substrate-cal-used'>" + _( "In use on the controller:" ) + " " +
+				_( "mixing exponent α" ) + " " + esc( String( sensor.fa ) ) + ", " + _( "dry permittivity" ) + " " + esc( String( sensor.fed ) ) + ", " +
+				_( "measuring points used" ) + " " + esc( String( sensor.fn ) ) + "</p>" +
+				( OSApp.Analog.calPointsMisfit( sensor ) ? "<p class='rain-desc smaller substrate-cal-misfit'>" +
+					_( "A measuring point does not fit the model (the dry permittivity is held at 1, the curve does not pass through the point). Please check the points." ) + "</p>" : "" ) : "" ) +
+			"<p class='rain-desc smaller'>" +
+			_( "Capture takes the present permittivity (and the temperature, if a temperature sensor is set) together with the water content you enter. One point adjusts the dry permittivity; two or more points at least 5 % by volume apart also adjust α. Up to 6 points." ) + " " +
+			_( "Weighing: take a substrate sample of known volume at the sensor, weigh it, dry it completely, weigh it again. % by volume = loss of water in g / volume in ml × 100." ) +
+			"</p>" +
+			"<p class='rain-desc smaller'>" +
+			_( "A high EC (nutrient solution of 2 to 4 mS/cm) raises the measured permittivity; the sensor does not correct that. Calibrate with your own nutrient solution." ) + " " +
+			_( "Accuracy according to the data sheet: ±3 % with the factory calibration (mineral soils), ±1 % with a calibration for the material." ) +
+			"</p>" +
+		"</div>" +
+		"<p class='rain-desc smaller'>" +
+		_( "Converts the permittivity of a SMT100 (permittivity mode) into the water content of the substrate. The factory value of the SMT100 is calibrated for mineral soil and reads far too low in peat, coco coir or rock wool. The presets are typical values; for best accuracy choose Custom and enter the permittivity measured in the dry substrate." ) +
+		"</p>" +
+		"</div>";
+};
+
 OSApp.Analog.updateSensorVisibility = function(popup, sensortype) {
 	var zigbeeEditorMode = popup.data("zigbeeEditorMode") || "zone";
 	// First hide IP/Port/ID related fields
@@ -2575,6 +2772,7 @@ OSApp.Analog.updateSensorVisibility = function(popup, sensortype) {
 	popup.find(".bluetooth_char_uuid_container").hide();
 	popup.find(".bluetooth_format_container").hide();
 	popup.find(".stdlog_container").hide();
+	popup.find(".substrate_container").hide();
 
 	// Standard fields are already visible (never hidden), no need to show them again
 
@@ -2606,6 +2804,9 @@ OSApp.Analog.updateSensorVisibility = function(popup, sensortype) {
 	} else if (sensortype == OSApp.Analog.Constants.SENSOR_BLUETOOTH) {
 		popup.find(".bluetooth_char_uuid_container").show();
 		popup.find(".bluetooth_format_container").show();
+	} else if (sensortype == OSApp.Analog.Constants.SENSOR_SUBSTRATE_VWC) {
+		popup.find(".substrate_container").show();
+		popup.find(".substrate_custom").css("display", parseInt(popup.find("#sub").val(), 10) === 255 ? "flex" : "none");
 	}
 
 	// Show unit container for custom unit selection (independent of sensor type)
@@ -2703,6 +2904,34 @@ OSApp.Analog.saveSensor = function(popup, sensor, callback) {
 		// poll_interval (ms) is derived from sensor read interval (ri seconds)
 		if (sensorOut.ri !== undefined && sensorOut.ri !== null && !isNaN(sensorOut.ri)) {
 			sensorOut.poll_interval = sensorOut.ri * 1000;
+		}
+	}
+
+	// Substrate moisture: source sensors and substrate
+	if (parseInt(popup.find("#type").val()) == OSApp.Analog.Constants.SENSOR_SUBSTRATE_VWC) {
+		var psnVal = parseInt(popup.find("#psn").val(), 10);
+		if (!psnVal) {
+			OSApp.Errors.showError(OSApp.Language._("Please select the permittivity sensor"));
+			return;
+		}
+		sensorOut.psn = psnVal;
+		sensorOut.tsn = parseInt(popup.find("#tsn").val(), 10) || 0;
+		sensorOut.sub = parseInt(popup.find("#sub").val(), 10);
+		if (sensorOut.sub === 255) {
+			sensorOut.edry = parseFloat(popup.find("#edry").val()) || 1.1;
+			sensorOut.por = parseFloat(popup.find("#por").val()) || 90;
+		}
+		if (popup.find("#alpha").length) {
+			var alphaVal = OSApp.Analog.validAlpha(popup.find("#alpha").val());
+			if (alphaVal === null) {
+				OSApp.Errors.showError(OSApp.Language._("The mixing exponent α must be between 0.05 and 1"));
+				return;
+			}
+			sensorOut.alpha = alphaVal;
+			sensorOut.tc = popup.find("#tc").is(":checked") ? 1 : 0;
+
+			// An empty text removes the points on the controller
+			sensorOut.cal = OSApp.Analog.formatCalPoints(OSApp.Analog.parseCalPoints(popup.find("#cal").val()));
 		}
 	}
 
@@ -3731,6 +3960,8 @@ list += "</select></div>" +
 "<div class='filter_container' style='display:none;'><label for='filter'>" + OSApp.Language._("MQTT Filter") + "</label>" +
 	"<input type='text' id='filter' data-mini='true' maxlength='100' value='" + OSApp.Utils.htmlEscape(sensor.filter ? sensor.filter : "") + "'></div>" +
 
+OSApp.Analog.substrateEditorHtml(sensor) +
+
 "<div class='zigbee_device_ieee_container' style='display:none;'><label for='device_ieee'>" + OSApp.Language._("ZigBee Device IEEE Address") + "</label>" +
 		"<input type='text' id='device_ieee' data-mini='true' value='" + (sensor.device_ieee ? sensor.device_ieee : (sensor.zb_ieee_ref ? sensor.zb_ieee_ref : "")) + "' readonly></div>" +
 
@@ -4574,6 +4805,64 @@ list += "</select></div>" +
 		popup.find("#unitid").change(function () {
 			var sensortype = parseInt(popup.find("#type").val());
 			OSApp.Analog.updateSensorVisibility(popup, sensortype);
+		});
+
+		popup.find("#sub").change(function () {
+			OSApp.Analog.updateSensorVisibility(popup, parseInt(popup.find("#type").val()));
+		});
+
+		// Calibration of the substrate moisture sensor: measuring points
+		var showCalPoints = function (points) {
+			popup.find("#cal").val(OSApp.Analog.formatCalPoints(points));
+			popup.find(".substrate-cal-list").html(OSApp.Analog.calPointsHtml(points));
+		};
+
+		popup.on("click", ".substrate-cal-del", function () {
+			var points = OSApp.Analog.parseCalPoints(popup.find("#cal").val());
+
+			points.splice(parseInt($(this).data("index"), 10), 1);
+			showCalPoints(points);
+			return false;
+		});
+
+		popup.find("#calcapture").on("click", function () {
+			var psn = parseInt(popup.find("#psn").val(), 10),
+				tsn = parseInt(popup.find("#tsn").val(), 10) || 0,
+				own = parseInt(popup.find(".nr").val(), 10),
+				byNr = function (nr) {
+					return (OSApp.Analog.analogSensors || []).filter(function (item) {
+						return item.nr === nr;
+					})[0];
+				};
+
+			if (!psn) {
+				OSApp.Errors.showError(OSApp.Language._("Please select the permittivity sensor"));
+				return false;
+			}
+			$.mobile.loading("show");
+			OSApp.Analog.updateAnalogSensor().always(function () {
+				var points = OSApp.Analog.parseCalPoints(popup.find("#cal").val()),
+					self = byNr(own),
+
+					// The saved substrate sensor knows the permittivity exactly as its model
+					// gets it; a sensor that is new or was pointed elsewhere asks the source
+					perm = self && self.type === OSApp.Analog.Constants.SENSOR_SUBSTRATE_VWC && self.psn === psn && self.data_ok && self.nativedata > 0 ? self : byNr(psn),
+					result = OSApp.Analog.calPointFromReadings(points, perm, tsn ? byNr(tsn) : null, popup.find("#calv").val());
+
+				$.mobile.loading("hide");
+				if (result.error) {
+					OSApp.Errors.showError({
+						full: OSApp.Language._("There are 6 measuring points already. Delete one first."),
+						perm: OSApp.Language._("The permittivity sensor has no valid reading at the moment."),
+						value: OSApp.Language._("Please enter the water content found by weighing (0 to 100 % by volume).")
+					}[result.error]);
+					return;
+				}
+				points.push(result.point);
+				showCalPoints(points);
+				popup.find("#calv").val("");
+			});
+			return false;
 		});
 
 		//SMT 100 Toolbox function: SET ID
