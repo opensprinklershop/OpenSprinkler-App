@@ -14,6 +14,7 @@
   "groups.js",
   "import-export.js",
   "irrigation-ext.js",
+  "crop-steering-main.js",
   "language.js",
   "logs.js",
   "esp32mode.js",
