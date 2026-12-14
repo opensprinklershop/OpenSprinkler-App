@@ -631,8 +631,8 @@ OSApp.CropSteeringMain.zoneHtml = function( zone, now, trace ) {
 
 	html = "<section class='csm-card csm-zone'>" +
 		"<div class='csm-head csm-head-top'>" +
-			"<div><div class='csm-zone-title'><h2 class='csm-zone-name'>" + ext.stationName( zone.sid ) + "</h2>" + ext.zoneSettingsButton( zone.sid ) + "</div>" +
-				"<div class='csm-sub'>" + _( "Station" ) + " " + ( zone.sid + 1 ) + " · " + _( "Sensor" ) + " " + ext.sensorName( zone.sn ) + "</div></div>" +
+			"<div class='csm-zone-id'>" + ext.stationImageHtml( zone.sid ) + "<div><div class='csm-zone-title'><h2 class='csm-zone-name'>" + ext.stationName( zone.sid ) + "</h2>" + ext.zoneSettingsButton( zone.sid ) + "</div>" +
+				"<div class='csm-sub'>" + _( "Station" ) + " " + ( zone.sid + 1 ) + " · " + _( "Sensor" ) + " " + ext.sensorName( zone.sn ) + "</div></div></div>" +
 			"<span class='csm-pill csm-ph" + phase + "'>" + phases[ phase ] + "</span>" +
 		"</div>";
 

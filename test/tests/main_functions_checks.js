@@ -91,7 +91,16 @@ describe("Main Functions Selection", function () {
 		assert.isTrue(menu.csSetup);
 		assert.isFalse(menu.wb);
 		assert.isFalse(menu.overview);
-		assert.isTrue(menu.stations, "the station list stays reachable when the classic view is not the start page");
+		assert.isFalse(menu.stations, "deselected classic view: no station list in the menu");
+		assert.isFalse(menu.programs, "deselected classic view: no program entries");
+		assert.isTrue(menu.sensors, "crop steering needs the sensor entries");
+
+		menu = mf.menuVisibility(["cs", "classic"], ["cs", "classic"], all);
+		assert.isTrue(menu.stations, "classic view selected but not the start page");
+		assert.isTrue(menu.programs);
+
+		menu = mf.menuVisibility(["wb"], ["wb"], all);
+		assert.isFalse(menu.sensors, "neither sensors nor crop steering selected");
 	});
 
 	it("menuVisibility() should follow what the controller supports", function () {
@@ -119,6 +128,24 @@ describe("Main Functions Selection", function () {
 		assert.deepEqual(mf.changes(["classic", "wb"], ["classic"], state), { off: [], on: [] }, "already off: nothing to ask");
 		assert.deepEqual(mf.changes(["classic"], ["classic", "cs"], state), { off: [], on: [] }, "already on: nothing to ask");
 		assert.deepEqual(mf.changes(["classic", "cs"], ["classic"], { cs: null, wb: null }), { off: [], on: [] }, "state unknown");
+	});
+
+	it("changes() should offer to disable the programs with the classic view and to enable them again", function () {
+		var off = { cs: { en: 1 }, wb: null, classic: { running: true, restorable: false } },
+			back = { cs: { en: 1 }, wb: null, classic: { running: false, restorable: true } };
+
+		assert.deepEqual(mf.changes(["classic", "cs"], ["cs"], off), { off: ["classic"], on: [] });
+		assert.deepEqual(mf.changes(["classic", "cs"], ["cs"], back), { off: [], on: [] }, "no enabled program: nothing to ask");
+		assert.deepEqual(mf.changes(["cs"], ["cs", "classic"], back), { off: [], on: ["classic"] });
+		assert.deepEqual(mf.changes(["cs"], ["cs", "classic"], off), { off: [], on: [] }, "nothing to enable again");
+	});
+
+	it("restorable() should enable only programs that are still there with the same name and disabled", function () {
+		var programs = [{ i: 0, n: "Morgen", en: 0 }, { i: 1, n: "Abend", en: 1 }, { i: 2, n: "Neu", en: 0 }];
+
+		assert.deepEqual(mf.restorable([{ i: 0, n: "Morgen" }, { i: 1, n: "Abend" }, { i: 2, n: "Alt" }, { i: 5, n: "Weg" }], programs),
+			[{ i: 0, n: "Morgen" }], "enabled by hand, renamed and deleted ones are left alone");
+		assert.deepEqual(mf.programList([{ i: 1 }, null, { i: -1 }, { i: "2" }]), [{ i: 1, n: "" }]);
 	});
 
 	it("move() and setupOrder() should keep the order of the start page", function () {
