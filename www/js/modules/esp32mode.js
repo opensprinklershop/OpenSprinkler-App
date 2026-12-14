@@ -4333,8 +4333,18 @@ OSApp.ESP32Mode.setupMatter = function() {
 			};
 
 			$.mobile.loading( "show" );
-			OSApp.Firmware.sendToOS( "/jm?pw=&stn=" + flag( "#matter-opt-stn" ) + "&flow=" + flag( "#matter-opt-flow" ) + "&irr=" + flag( "#matter-opt-irr" ), "json" ).done( function() {
+			OSApp.Firmware.sendToOS( "/jm?pw=&stn=" + flag( "#matter-opt-stn" ) + "&flow=" + flag( "#matter-opt-flow" ) + "&irr=" + flag( "#matter-opt-irr" ), "json" ).done( function( reply ) {
 				$.mobile.loading( "hide" );
+
+				// A stored change is answered with the Matter object including "opts";
+				// a rejected one (wrong password, ...) with {"result":<code>}, which
+				// sendToOS still resolves. A result of 1 next to "opts" counts as stored.
+				if ( !reply || typeof reply !== "object" || ( typeof reply.result === "number" && reply.result !== 1 ) || !reply.opts ) {
+					OSApp.Errors.showError( reply && reply.result === 2 ?
+						OSApp.Language._( "Check device password and try again." ) :
+						OSApp.Language._( "Please check input and try again." ) );
+					return;
+				}
 				OSApp.Errors.showError( OSApp.Language._( "Matter device types saved. Restart the controller to apply them." ) );
 			} ).fail( function() {
 				$.mobile.loading( "hide" );
