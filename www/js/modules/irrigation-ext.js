@@ -219,9 +219,28 @@ OSApp.IrrigationExt.save = function( endpoint, config, zoneDefaults ) {
 	return OSApp.IrrigationExt.request( endpoint, { json: JSON.stringify( compact ) } );
 };
 
-OSApp.IrrigationExt.showFailure = function() {
+// Message for a failed request. The controller answers a rejected call with
+// {"result":<code>} instead of the section object; anything else (no reply,
+// plain text) is a connection problem.
+OSApp.IrrigationExt.errorMessage = function( reply ) {
+	var _ = OSApp.Language._,
+		messages = {
+			2: _( "Check device password and try again." ),
+			16: _( "A required field is missing." ),
+			17: _( "A value is out of range." ),
+			18: _( "A field has an invalid format." ),
+			48: _( "Operation not permitted." )
+		};
+
+	if ( reply && typeof reply === "object" && typeof reply.result === "number" && reply.result !== 1 ) {
+		return ( messages[ reply.result ] || _( "Please check input and try again." ) ) + " (Error " + reply.result + ")";
+	}
+	return _( "Error connecting to device" );
+};
+
+OSApp.IrrigationExt.showFailure = function( reply ) {
 	$.mobile.loading( "hide" );
-	OSApp.Errors.showError( OSApp.Language._( "Error connecting to device" ) );
+	OSApp.Errors.showError( OSApp.IrrigationExt.errorMessage( reply ) );
 };
 
 // ============================================================================
