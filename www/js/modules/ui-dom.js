@@ -1346,7 +1346,10 @@ OSApp.UIDom.getAppURLPath = function() {
 			// Check if it ends with js/main.js or js/home.js
 			if ( src.endsWith && ( src.endsWith( "js/main.js" ) || src.endsWith( "js/home.js" ) ) ) {
 				return src.slice( 0, -10 );
-			} else if ( src.endsWith && ( src.endsWith( "main.js" ) || src.endsWith( "home.js" ) ) ) {
+			} else if ( src.endsWith && ( src.endsWith( "/main.js" ) || src.endsWith( "/home.js" ) ) ) {
+
+				// Only a file named exactly main.js or home.js counts: a module such as
+				// js/modules/crop-steering-main.js must not be taken for the app script.
 				return src.slice( 0, -7 );
 			} else {
 				// Fallback string matching if endsWith is absent or doesn't match

@@ -77,3 +77,20 @@ describe("Crop Steering Main Page Calculations", function () {
 		assert.equal(main.epochDay(20801 * 86400 + 5), 20801);
 	});
 });
+
+describe("App URL path with a module named *-main.js", function () {
+	it("getAppURLPath() should skip js/modules/crop-steering-main.js and use js/main.js", function () {
+		var original = document.getElementsByTagName;
+		document.getElementsByTagName = function () {
+			return [
+				{ src: "https://ui.example.org/dev/js/modules/crop-steering-main.js?v=1" },
+				{ src: "https://ui.example.org/dev/js/main.js?v=2" }
+			];
+		};
+		try {
+			assert.equal(OSApp.UIDom.getAppURLPath(), "https://ui.example.org/dev/");
+		} finally {
+			document.getElementsByTagName = original;
+		}
+	});
+});
