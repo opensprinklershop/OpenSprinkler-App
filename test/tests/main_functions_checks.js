@@ -148,6 +148,29 @@ describe("Main Functions Selection", function () {
 		assert.deepEqual(mf.programList([{ i: 1 }, null, { i: -1 }, { i: "2" }]), [{ i: 1, n: "" }]);
 	});
 
+	it("platformAllowed() should leave out the ESP8266 and keep ESP32 and OSPi", function () {
+		var session = OSApp.currentSession,
+			saved = session.controller,
+			check = function (options) {
+				session.controller = { options: options, settings: {} };
+				return mf.platformAllowed();
+			};
+
+		try {
+			assert.isFalse(check({ hwv: 30, fwv: 233, feature: "ASB" }), "ESP8266");
+			assert.isTrue(check({ hwv: 30, fwv: 240, feature: "ASB,ESP32" }), "ESP32 reports ESP32 in its features");
+			assert.isTrue(check({ hwv: 64, fwv: "2.4.0 OSPi", feature: "ASB" }), "OSPi");
+			assert.isTrue(check({ fwv: 240 }), "unknown hardware: allowed");
+
+			check({ hwv: 30, fwv: 233, feature: "ASB" });
+			assert.deepEqual(mf.supported(), mf.NONE_SUPPORTED);
+			assert.deepEqual(mf.selection(), ["classic"]);
+			assert.isNull(mf.storedSelection());
+		} finally {
+			session.controller = saved;
+		}
+	});
+
 	it("move() and setupOrder() should keep the order of the start page", function () {
 		assert.deepEqual(mf.move(["classic", "cs", "wb"], "cs", -1), ["cs", "classic", "wb"]);
 		assert.deepEqual(mf.move(["classic", "cs", "wb"], "cs", 1), ["classic", "wb", "cs"]);
