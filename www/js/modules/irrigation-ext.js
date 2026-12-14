@@ -175,8 +175,9 @@ OSApp.IrrigationExt.loadSensors = function() {
 
 // Send a request to one of the extension endpoints. Resolves with the section
 // object; rejects on connection errors, on plain text ("page not found" from
-// older firmware) and on firmware error codes.
-OSApp.IrrigationExt.request = function( endpoint, params ) {
+// older firmware) and on firmware error codes. "options" go to
+// OSApp.Firmware.sendToOS() (timeout, rawResult, noRetry).
+OSApp.IrrigationExt.request = function( endpoint, params, options ) {
 	var dest = "/" + endpoint + "?pw=",
 		key;
 
@@ -187,7 +188,7 @@ OSApp.IrrigationExt.request = function( endpoint, params ) {
 		}
 	}
 
-	return OSApp.Firmware.sendToOS( dest, "text" ).then( function( data ) {
+	return OSApp.Firmware.sendToOS( dest, "text", options ).then( function( data ) {
 		if ( typeof data === "string" ) {
 			try {
 				data = JSON.parse( data );
@@ -319,6 +320,9 @@ OSApp.IrrigationExt.updateMenu = function( panel, listview ) {
 			} else {
 				items.addClass( "hidden" );
 			}
+
+			// Main functions that are not selected stay out of the menu
+			OSApp.MainFunctions.applyMenu( panel );
 			if ( listview && listview.length && listview.data( "mobile-listview" ) ) {
 				listview.listview( "refresh" );
 			}
@@ -1142,6 +1146,20 @@ OSApp.IrrigationExt.cgEditZone = function( page, data, index ) {
 		}
 	} );
 
+	// A new SMT100 is brought into use by the assistant; it comes back to this table
+	$( "#irxEditor" ).find( "#irx-ed-sn" ).closest( ".irx-field" ).append(
+		"<a href='#' class='irx-wizard-link'>" + _( "Set up a new sensor with the assistant" ) + "</a>" );
+	$( "#irxEditor" ).on( "click", ".irx-wizard-link", function() {
+		var popup = $( "#irxEditor" ),
+			sid = parseInt( popup.find( "#irx-ed-sid" ).val(), 10 );
+
+		popup.one( "popupafterclose", function() {
+			OSApp.SensorWizard.open( isNaN( sid ) ? {} : { sid: sid } );
+		} );
+		popup.popup( "close" );
+		return false;
+	} );
+
 	// Picking another strategy moves the band along, unless it was tuned by hand
 	if ( extended ) {
 		$( "#irxEditor" ).data( "str", parseInt( zone.str, 10 ) || 0 ).on( "change", "#irx-ed-str", function() {
@@ -1218,7 +1236,9 @@ OSApp.IrrigationExt.cgStateHtml = function( data ) {
 		html += OSApp.IrrigationExt.notice( _( "No zones yet. Add a station with a substrate moisture sensor." ) );
 	}
 
-	html += "<a href='#' class='ui-btn ui-btn-b ui-corner-all ui-shadow ui-btn-icon-left ui-icon-plus irx-cg-add'>" + _( "Add Zone" ) + "</a>";
+	html += "<a href='#' class='ui-btn ui-btn-b ui-corner-all ui-shadow ui-btn-icon-left ui-icon-plus irx-cg-add'>" + _( "Add Zone" ) + "</a>" +
+		"<a href='#' class='ui-btn ui-corner-all ui-shadow ui-btn-icon-left ui-icon-star irx-cg-wizard'>" + _( "Sensor assistant: set up a new SMT100" ) + "</a>" +
+		"<a href='#' class='irx-wizard-link irx-cg-functions'>" + _( "Set up main functions" ) + "</a>";
 	return html;
 };
 
@@ -1283,6 +1303,16 @@ OSApp.IrrigationExt.displayCropSteering = function() {
 			config.zones.splice( index, 1 );
 			OSApp.IrrigationExt.cgSave( page, config );
 		} );
+		return false;
+	} );
+
+	page.on( "click", ".irx-cg-wizard", function() {
+		OSApp.SensorWizard.open();
+		return false;
+	} );
+
+	page.on( "click", ".irx-cg-functions", function() {
+		OSApp.UIDom.changePage( "#mainfunctions" );
 		return false;
 	} );
 

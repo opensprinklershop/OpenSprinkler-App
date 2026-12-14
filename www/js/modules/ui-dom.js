@@ -260,6 +260,12 @@ OSApp.UIDom.launchApp = function() {
 			OSApp.IrrigationExt.displayCropSteering();
 		} else if ( hash === "#cropsteering-main" ) {
 			OSApp.CropSteeringMain.displayPage();
+		} else if ( hash === "#mainfunctions" ) {
+			OSApp.MainFunctions.displayPage();
+		} else if ( hash === "#overview" ) {
+			OSApp.StartPage.displayPage( data.options.firstLoad );
+		} else if ( hash === "#sensorwizard" ) {
+			OSApp.SensorWizard.displayPage();
 		} else if ( hash === "#wateruse" && OSApp.IrrigationExt.isSupported() ) {
 			OSApp.IrrigationExt.displayWaterUse();
 		} else if ( hash === "#preview" ) {
@@ -835,7 +841,7 @@ OSApp.UIDom.bindPanel = function() {
 		return false;
 	} );
 
-	panel.find( ".irrig-ext-menu a, .csm-menu a" ).on( "click", function() {
+	panel.find( ".irrig-ext-menu a, .csm-menu a, .mf-menu a" ).on( "click", function() {
 		OSApp.UIDom.changePage( $( this ).attr( "href" ) );
 		return false;
 	} );
@@ -1043,6 +1049,9 @@ OSApp.UIDom.bindPanel = function() {
 
 				// Crop steering main page: only when /cg has the newer functions
 				OSApp.CropSteeringMain.updateMenu( panel, listview );
+
+				// Main functions: own entries, and the ones of unselected functions hidden
+				OSApp.MainFunctions.updateMenu( panel, listview );
 
 				// Update ESP32 Mode and sub-menu visibility
 				if ( OSApp.ESP32Mode && typeof OSApp.ESP32Mode.isESP32Supported === "function" && OSApp.ESP32Mode.isESP32Supported() ) {
@@ -1345,7 +1354,10 @@ OSApp.UIDom.getAppURLPath = function() {
 			// Check if it ends with js/main.js or js/home.js
 			if ( src.endsWith && ( src.endsWith( "js/main.js" ) || src.endsWith( "js/home.js" ) ) ) {
 				return src.slice( 0, -10 );
-			} else if ( src.endsWith && ( src.endsWith( "main.js" ) || src.endsWith( "home.js" ) ) ) {
+			} else if ( src.endsWith && ( src.endsWith( "/main.js" ) || src.endsWith( "/home.js" ) ) ) {
+
+				// Only a file named exactly main.js or home.js counts: a module such as
+				// js/modules/crop-steering-main.js must not be taken for the app script.
 				return src.slice( 0, -7 );
 			} else {
 				// Fallback string matching if endsWith is absent or doesn't match
@@ -1397,12 +1409,15 @@ OSApp.UIDom.insertStyle = function( style ) {
 	document.head.appendChild( a );
 };
 
-// Transition to home page after successful load
+// Transition to home page after successful load. "Home" is the start page of
+// the selected main functions (OSApp.MainFunctions.startHash()): the station
+// list, the full page of a single function or the overview.
 OSApp.UIDom.goHome = function( firstLoad ) {
+	var home = OSApp.MainFunctions.startHash();
+
 	if ( firstLoad === true ) {
 		var hash = window.location.hash || "";
 		var allowed = {
-			"#sprinklers": true,
 			"#site-control": true,
 			"#programs": true,
 			"#addprogram": true,
@@ -1430,7 +1445,7 @@ OSApp.UIDom.goHome = function( firstLoad ) {
 		}
 	}
 
-	if ( $( ".ui-page-active" ).attr( "id" ) !== "sprinklers" ) {
+	if ( $( ".ui-page-active" ).attr( "id" ) !== home.substring( 1 ) ) {
 		$.mobile.document.one( "pageshow", function() {
 
 			// Allow future transitions to properly animate
@@ -1449,7 +1464,7 @@ OSApp.UIDom.goHome = function( firstLoad ) {
 			};
 		}
 
-		OSApp.UIDom.changePage( "#sprinklers", opts );
+		OSApp.UIDom.changePage( home, opts );
 	}
 };
 
@@ -1465,7 +1480,8 @@ OSApp.UIDom.goBack = function() {
 
 	var managerStart = ( page === "site-control" && !OSApp.currentSession.isControllerConnected() ),
 		popup = $( ".ui-popup-active" ),
-		panel = $( ".ui-panel-open" );
+		panel = $( ".ui-panel-open" ),
+		home = OSApp.MainFunctions.startHash();
 
 	// Close any open side menu/panel first instead of leaving the app
 	if ( panel.length ) {
@@ -1478,17 +1494,19 @@ OSApp.UIDom.goBack = function() {
 		return;
 	}
 
-	if ( page === "sprinklers" || page === "start" || managerStart ) {
+	if ( "#" + page === home || page === "start" || managerStart ) {
 		try {
 			if ( navigator && navigator.app && typeof navigator.app.exitApp === "function" ) {
 				navigator.app.exitApp();
 			} else {
-				window.location.hash = "#sprinklers";
+				window.location.hash = home;
 			}
 			//eslint-disable-next-line
 		} catch ( err ) {}
-	} else if ( page === "analogsensorchart" || page === "analogsensorconfig" ) {
-		OSApp.UIDom.changePage( "#sprinklers" );
+	} else if ( page === "analogsensorchart" || page === "analogsensorconfig" || page === "sprinklers" ) {
+
+		// The station list is a level below the start page when that is another one
+		OSApp.UIDom.changePage( home, page === "sprinklers" ? { "reverse": true } : undefined );
 	} else {
 		if ( OSApp.uiState.pageHistoryCount > 0 ) {
 			OSApp.uiState.pageHistoryCount--;
@@ -1498,7 +1516,7 @@ OSApp.UIDom.goBack = function() {
 			if ( navigator && navigator.app && typeof navigator.app.exitApp === "function" ) {
 				navigator.app.exitApp();
 			} else {
-				window.location.hash = "#sprinklers";
+				window.location.hash = home;
 			}
 		} else {
 			OSApp.uiState.goingBack = true;

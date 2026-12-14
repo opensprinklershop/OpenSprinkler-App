@@ -1923,9 +1923,10 @@ OSApp.Sites.newLoad = function( firstLoad ) {
 				// Honor a deep-linked hash (e.g. #analogsensorconfig) on the initial
 				// page load / browser refresh via goHome's whitelist; other reconnects
 				// (firstLoad not set) fall through directly to #sprinklers.
-				// With "Crop steering as start page" on, goStart() opens that page
-				// instead of the station list; otherwise it just calls goHome().
-				OSApp.CropSteeringMain.goStart( firstLoad === true );
+				// goStart() settles which page is the start page for the selected
+				// main functions (station list, one function or the overview) and
+				// then calls goHome().
+				OSApp.MainFunctions.goStart( firstLoad === true );
 			}
 		},
 		function( error ) {

@@ -19,6 +19,8 @@
 //
 // Needs the extended /cg endpoint (strategy, overnight dryback, actions and
 // "trace"); the setup page #cropsteering in irrigation-ext.js stays as it is.
+// Whether this page is the start page is a matter of the main functions
+// (functions-setup.js).
 // Requests, error handling and the sensor list come from OSApp.IrrigationExt.
 
 var OSApp = OSApp || {};
@@ -30,9 +32,6 @@ OSApp.CropSteeringMain.STORAGE_KEY = "csStartPage";
 
 // Overnight dryback target band (% of the day's peak) per strategy
 OSApp.CropSteeringMain.BANDS = { 1: [ 10, 20 ], 2: [ 25, 35 ] };
-
-// On a first load these hashes lead to the start page; any other one is a deep link
-OSApp.CropSteeringMain.START_HASHES = [ "", "#", "#sprinklers", "#cropsteering-main", "#cropsteering", "#loadingPage", "#start" ];
 
 OSApp.CropSteeringMain._probe = { key: null, supported: null, waiting: [] };
 OSApp.CropSteeringMain._state = { sid: null, data: null, trace: null, pause: {}, hint: "", seq: 0, busy: false };
@@ -274,7 +273,7 @@ OSApp.CropSteeringMain.actionMessage = function( code ) {
 };
 
 // ============================================================================
-// Feature detection, menu entry and start page
+// Feature detection and menu entry
 // ============================================================================
 
 OSApp.CropSteeringMain.isSupported = function() {
@@ -355,6 +354,9 @@ OSApp.CropSteeringMain.updateMenu = function( panel, listview ) {
 			} else {
 				items.addClass( "hidden" );
 			}
+
+			// Main functions that are not selected stay out of the menu
+			OSApp.MainFunctions.applyMenu( panel );
 			if ( listview && listview.length && listview.data( "mobile-listview" ) ) {
 				listview.listview( "refresh" );
 			}
@@ -364,7 +366,9 @@ OSApp.CropSteeringMain.updateMenu = function( panel, listview ) {
 	OSApp.CropSteeringMain.probe( apply );
 };
 
-// "Crop steering as start page" is kept locally, one flag per site
+// The former option "Crop steering as start page" was kept locally, one flag
+// per site. The main functions take it as a suggestion and clear it with the
+// first save (see OSApp.MainFunctions.suggest() and store()).
 OSApp.CropSteeringMain.siteKey = function() {
 	var session = OSApp.currentSession || {};
 	return String( session.currentSite || session.ip || "local" );
@@ -394,51 +398,6 @@ OSApp.CropSteeringMain.setStartPage = function( on ) {
 		delete map[ OSApp.CropSteeringMain.siteKey() ];
 	}
 	OSApp.Storage.setItemSync( OSApp.CropSteeringMain.STORAGE_KEY, JSON.stringify( map ) );
-};
-
-// Called instead of OSApp.UIDom.goHome() once a controller is connected: with
-// the start page option on, a controller that supports the main page and has
-// crop steering running with at least one zone opens it instead of the
-// station list. Everything else (and a controller that does not answer within
-// a few seconds) goes home as before.
-OSApp.CropSteeringMain.goStart = function( firstLoad ) {
-	var main = OSApp.CropSteeringMain,
-		hash = firstLoad ? ( window.location.hash || "" ) : "",
-		done = false,
-		timer = null,
-		home = function() {
-			if ( done ) {
-				return;
-			}
-			done = true;
-			clearTimeout( timer );
-			OSApp.UIDom.goHome( firstLoad );
-		};
-
-	if ( !main.isStartPage() || main.START_HASHES.indexOf( hash ) === -1 || !OSApp.Firmware.checkOSVersion( 240 ) ) {
-		OSApp.UIDom.goHome( firstLoad );
-		return;
-	}
-
-	timer = setTimeout( home, 5000 );
-
-	OSApp.IrrigationExt.request( "cg" ).then( function( data ) {
-		if ( done ) {
-			return;
-		}
-		if ( main.replySupports( data ) !== true || !data.en ) {
-			home();
-			return;
-		}
-		done = true;
-		clearTimeout( timer );
-		main._state.data = data;
-		OSApp.UIDom.changePage( "#" + main.PAGE_ID, firstLoad ? {
-			"firstLoad": true,
-			"OSApp.UIDom.showLoading": false,
-			"transition": "none"
-		} : { "transition": "none" } );
-	}, home );
 };
 
 // ============================================================================
@@ -524,19 +483,18 @@ OSApp.CropSteeringMain.pct = function( value, digits ) {
 // ============================================================================
 
 OSApp.CropSteeringMain.linksHtml = function() {
-	var _ = OSApp.Language._,
-		main = OSApp.CropSteeringMain;
+	var _ = OSApp.Language._;
 
 	return "<a href='#' class='csm-btn csm-link-setup'>" + _( "Set up tables and phases" ) + "</a>" +
-		"<a href='#' class='csm-link csm-link-home'>" + _( "To the normal station overview" ) + "</a>" +
-		"<label class='csm-check'><input type='checkbox' data-role='none' class='csm-start'" + ( main.isStartPage() ? " checked='checked'" : "" ) + ">" +
-			"<span>" + _( "Crop steering as start page" ) + "<small>" +
-			_( "Opens this page instead of the station list after connecting, as long as crop steering is switched on. Saved in this app for this controller only." ) +
-			"</small></span></label>";
+		"<a href='#' class='csm-btn csm-link-wizard'>" + _( "Sensor assistant: set up a new SMT100" ) + "</a>" +
+		"<a href='#' class='csm-link csm-link-functions'>" + _( "Set up main functions" ) + "</a>" +
+		"<a href='#' class='csm-link csm-link-home'>" + _( "To the normal station overview" ) + "</a>";
 };
 
 OSApp.CropSteeringMain.emptyHtml = function( text ) {
-	return "<section class='csm-card csm-empty'><p>" + text + "</p></section>" + OSApp.CropSteeringMain.linksHtml();
+	return "<section class='csm-card csm-empty'><p>" + text + "</p>" +
+		"<p class='csm-hint'>" + OSApp.Language._( "The sensor assistant sets the address of a new SMT100 and creates its sensors." ) + "</p>" +
+		"</section>" + OSApp.CropSteeringMain.linksHtml();
 };
 
 OSApp.CropSteeringMain.dayHtml = function( zone, now ) {
@@ -1174,8 +1132,14 @@ OSApp.CropSteeringMain.bindEvents = function( page ) {
 		}
 	} );
 
-	page.on( "change", ".csm-start", function() {
-		main.setStartPage( $( this ).is( ":checked" ) );
+	page.on( "click", ".csm-link-wizard", function() {
+		OSApp.SensorWizard.open();
+		return false;
+	} );
+
+	page.on( "click", ".csm-link-functions", function() {
+		OSApp.UIDom.changePage( "#mainfunctions" );
+		return false;
 	} );
 
 	page.on( "click", ".csm-link-setup", function() {
@@ -1204,13 +1168,21 @@ OSApp.CropSteeringMain.displayPage = function() {
 	state.busy = false;
 	state.pause = {};
 
+	// As the start page it carries the menu button, otherwise the way back
 	OSApp.UIDom.changeHeader( {
 		title: _( "Crop Steering" ),
-		leftBtn: {
+		leftBtn: OSApp.MainFunctions.startId() === main.PAGE_ID ? {
 			icon: "bullets",
 			on: function() {
 				OSApp.uiState.openPanel();
 				return false;
+			}
+		} : {
+			icon: "carat-l",
+			text: _( "Back" ),
+			class: "ui-toolbar-back-btn",
+			on: function() {
+				OSApp.UIDom.goBack();
 			}
 		},
 		rightBtn: {
@@ -1245,7 +1217,7 @@ OSApp.CropSteeringMain.displayPage = function() {
 
 	if ( state.data ) {
 
-		// Handed over by goStart(): show it right away
+		// Handed over by the overview: show it right away
 		main.render( page );
 	} else {
 		$.mobile.loading( "show" );

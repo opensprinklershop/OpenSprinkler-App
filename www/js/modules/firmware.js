@@ -167,7 +167,9 @@ OSApp.Firmware.isSensorApiRequest = function( dest ) {
 };
 
 // Wrapper function to communicate with OpenSprinkler
-// options: number (request timeout in ms) or { timeout: ms, signal: AbortSignal }
+// options: number (request timeout in ms) or { timeout: ms, signal: AbortSignal,
+// rawResult: true (hand an error reply {"result":n} on as it is, without a
+// message), noRetry: true (send the request only once) }
 OSApp.Firmware.sendToOS = function( dest, type, options ) {
 
 	// Inject password into the request
@@ -197,7 +199,7 @@ OSApp.Firmware.sendToOS = function( dest, type, options ) {
 			timeout: requestTimeout,
 			headers: {},
 			shouldRetry: function( xhr, current ) {
-				if ( requestOptions.signal && requestOptions.signal.aborted ) {
+				if ( ( requestOptions.signal && requestOptions.signal.aborted ) || requestOptions.noRetry ) {
 					return false;
 				}
 				// Optional endpoints (Expanded Sensor API /jsn, /jsd) are absent on
@@ -401,7 +403,7 @@ OSApp.Firmware.sendToOS = function( dest, type, options ) {
 			// Irrigation extensions (/wb, /lk, /cg, /fs): hand the error reply on as it
 			// is. OSApp.IrrigationExt.request() rejects it and shows the message for
 			// the code; without this a read request ended in an empty reply here.
-			if ( /\/(?:wb|lk|cg|fs)\?/.test( dest ) ) {
+			if ( requestOptions.rawResult || /\/(?:wb|lk|cg|fs)\?/.test( dest ) ) {
 				return data;
 			}
 
