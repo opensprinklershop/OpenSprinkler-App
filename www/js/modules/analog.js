@@ -97,6 +97,7 @@ OSApp.Analog = {
 		SENSOR_FYTA_TEMPERATURE         : 61,  // FYTA temperature sensor
 		SENSOR_GARDENA_MOISTURE         : 62,  // Gardena moisture sensor
 		SENSOR_GARDENA_TEMPERATURE      : 63,  // Gardena temperature sensor
+		SENSOR_SUBSTRATE_VWC            : 70,  // VWC of a growing medium computed from a permittivity sensor (firmware substrate_model.h)
 
 	SENSOR_MQTT                     : 90, // subscribe to a MQTT server and query a value
 	SENSOR_REMOTE_JSON              : 92, // query a remote JSON URL and filter value
@@ -2478,6 +2479,9 @@ OSApp.Analog.isIPSensor = function(sensorType) {
 };
 
 OSApp.Analog.isIDNeeded = function(sensorType) {
+	if (sensorType == OSApp.Analog.Constants.SENSOR_SUBSTRATE_VWC) {
+		return false;
+	}
 	return sensorType < OSApp.Analog.Constants.SENSOR_OSPI_INTERNAL_TEMP || sensorType == OSApp.Analog.Constants.SENSOR_REMOTE ||
 		sensorType == OSApp.Analog.Constants.SENSOR_FYTA_MOISTURE ||
 		sensorType == OSApp.Analog.Constants.SENSOR_FYTA_TEMPERATURE ||
@@ -2491,6 +2495,78 @@ OSApp.Analog.isGardenaSensor = function(sensorType) {
 };
 
 //show and hide sensor editor fields
+// Substrate presets of SENSOR_SUBSTRATE_VWC (ids = firmware SubstrateId in substrate_model.h)
+OSApp.Analog.substrateList = function() {
+	var _ = OSApp.Language._;
+	return [
+		[ 2, _( "Coco coir" ) ],
+		[ 1, _( "Peat" ) ],
+		[ 5, _( "Rock wool" ) ],
+		[ 7, _( "Grow soil" ) ],
+		[ 8, _( "Potting soil" ) ],
+		[ 6, _( "Living soil" ) ],
+		[ 3, _( "Bark" ) ],
+		[ 4, _( "Perlite" ) ],
+		[ 10, _( "Pumice" ) ],
+		[ 11, _( "Expanded clay" ) ],
+		[ 9, _( "Sand" ) ],
+		[ 0, _( "Mineral soil (factory calibration)" ) ],
+		[ 255, _( "Custom" ) ]
+	];
+};
+
+OSApp.Analog.substrateEditorHtml = function(sensor) {
+	var _ = OSApp.Language._,
+		esc = OSApp.Utils.htmlEscape,
+		isNew = sensor.type !== OSApp.Analog.Constants.SENSOR_SUBSTRATE_VWC,
+		psn = isNew ? 0 : ( sensor.psn || 0 ),
+		tsn = isNew ? 0 : ( sensor.tsn || 0 ),
+		sub = ( isNew || sensor.sub === undefined ) ? 2 : sensor.sub,
+		edry = ( isNew || sensor.edry === undefined ) ? 1.1 : sensor.edry,
+		por = ( isNew || sensor.por === undefined ) ? 90 : sensor.por,
+		permOpts = "<option value='0'>" + _( "Please select" ) + "</option>",
+		tempOpts = "<option value='0'>" + _( "None (20 °C)" ) + "</option>",
+		subOpts = "",
+		list = OSApp.Analog.analogSensors || [],
+		subs = OSApp.Analog.substrateList(),
+		i, s, label;
+
+	for ( i = 0; i < list.length; i++ ) {
+		s = list[ i ];
+		if ( s.nr === sensor.nr || s.type === OSApp.Analog.Constants.SENSOR_SUBSTRATE_VWC ) {
+			continue;
+		}
+		label = s.nr + ": " + esc( s.name || "" );
+		if ( s.type === OSApp.Analog.Constants.SENSOR_SMT100_PMTY || s.unitid === 11 || s.nr === psn ) {
+			permOpts += "<option value='" + s.nr + "'" + ( s.nr === psn ? " selected" : "" ) + ">" + label + "</option>";
+		}
+		if ( s.unitid === 2 || s.unitid === 3 || s.nr === tsn ) {
+			tempOpts += "<option value='" + s.nr + "'" + ( s.nr === tsn ? " selected" : "" ) + ">" + label + "</option>";
+		}
+	}
+	for ( i = 0; i < subs.length; i++ ) {
+		subOpts += "<option value='" + subs[ i ][ 0 ] + "'" + ( subs[ i ][ 0 ] === sub ? " selected" : "" ) + ">" + subs[ i ][ 1 ] + "</option>";
+	}
+
+	return "<div class='substrate_container' style='display:none;'>" +
+		"<label for='sub'>" + _( "Substrate" ) + "</label>" +
+		"<select id='sub' data-mini='true'>" + subOpts + "</select>" +
+		"<label for='psn'>" + _( "Permittivity sensor" ) + "</label>" +
+		"<select id='psn' data-mini='true'>" + permOpts + "</select>" +
+		"<label for='tsn'>" + _( "Substrate temperature sensor" ) + "</label>" +
+		"<select id='tsn' data-mini='true'>" + tempOpts + "</select>" +
+		"<div class='substrate_custom' style='display:none; gap: 12px; flex-wrap: wrap;'>" +
+			"<div style='flex: 1; min-width: 120px;'><label for='edry'>" + _( "Permittivity of the dry substrate" ) + "</label>" +
+			"<input type='number' id='edry' data-mini='true' inputmode='decimal' step='0.01' min='1' max='30' value='" + edry + "'></div>" +
+			"<div style='flex: 1; min-width: 120px;'><label for='por'>" + _( "Porosity %" ) + "</label>" +
+			"<input type='number' id='por' data-mini='true' inputmode='decimal' step='1' min='1' max='100' value='" + por + "'></div>" +
+		"</div>" +
+		"<p class='rain-desc smaller'>" +
+		_( "Converts the permittivity of a SMT100 (permittivity mode) into the water content of the substrate. The factory value of the SMT100 is calibrated for mineral soil and reads far too low in peat, coco coir or rock wool. The presets are typical values; for best accuracy choose Custom and enter the permittivity measured in the dry substrate." ) +
+		"</p>" +
+		"</div>";
+};
+
 OSApp.Analog.updateSensorVisibility = function(popup, sensortype) {
 	var zigbeeEditorMode = popup.data("zigbeeEditorMode") || "zone";
 	// First hide IP/Port/ID related fields
@@ -2575,6 +2651,7 @@ OSApp.Analog.updateSensorVisibility = function(popup, sensortype) {
 	popup.find(".bluetooth_char_uuid_container").hide();
 	popup.find(".bluetooth_format_container").hide();
 	popup.find(".stdlog_container").hide();
+	popup.find(".substrate_container").hide();
 
 	// Standard fields are already visible (never hidden), no need to show them again
 
@@ -2606,6 +2683,9 @@ OSApp.Analog.updateSensorVisibility = function(popup, sensortype) {
 	} else if (sensortype == OSApp.Analog.Constants.SENSOR_BLUETOOTH) {
 		popup.find(".bluetooth_char_uuid_container").show();
 		popup.find(".bluetooth_format_container").show();
+	} else if (sensortype == OSApp.Analog.Constants.SENSOR_SUBSTRATE_VWC) {
+		popup.find(".substrate_container").show();
+		popup.find(".substrate_custom").css("display", parseInt(popup.find("#sub").val(), 10) === 255 ? "flex" : "none");
 	}
 
 	// Show unit container for custom unit selection (independent of sensor type)
@@ -2703,6 +2783,22 @@ OSApp.Analog.saveSensor = function(popup, sensor, callback) {
 		// poll_interval (ms) is derived from sensor read interval (ri seconds)
 		if (sensorOut.ri !== undefined && sensorOut.ri !== null && !isNaN(sensorOut.ri)) {
 			sensorOut.poll_interval = sensorOut.ri * 1000;
+		}
+	}
+
+	// Substrate moisture: source sensors and substrate
+	if (parseInt(popup.find("#type").val()) == OSApp.Analog.Constants.SENSOR_SUBSTRATE_VWC) {
+		var psnVal = parseInt(popup.find("#psn").val(), 10);
+		if (!psnVal) {
+			OSApp.Errors.showError(OSApp.Language._("Please select the permittivity sensor"));
+			return;
+		}
+		sensorOut.psn = psnVal;
+		sensorOut.tsn = parseInt(popup.find("#tsn").val(), 10) || 0;
+		sensorOut.sub = parseInt(popup.find("#sub").val(), 10);
+		if (sensorOut.sub === 255) {
+			sensorOut.edry = parseFloat(popup.find("#edry").val()) || 1.1;
+			sensorOut.por = parseFloat(popup.find("#por").val()) || 90;
 		}
 	}
 
@@ -3731,6 +3827,8 @@ list += "</select></div>" +
 "<div class='filter_container' style='display:none;'><label for='filter'>" + OSApp.Language._("MQTT Filter") + "</label>" +
 	"<input type='text' id='filter' data-mini='true' maxlength='100' value='" + OSApp.Utils.htmlEscape(sensor.filter ? sensor.filter : "") + "'></div>" +
 
+OSApp.Analog.substrateEditorHtml(sensor) +
+
 "<div class='zigbee_device_ieee_container' style='display:none;'><label for='device_ieee'>" + OSApp.Language._("ZigBee Device IEEE Address") + "</label>" +
 		"<input type='text' id='device_ieee' data-mini='true' value='" + (sensor.device_ieee ? sensor.device_ieee : (sensor.zb_ieee_ref ? sensor.zb_ieee_ref : "")) + "' readonly></div>" +
 
@@ -4574,6 +4672,10 @@ list += "</select></div>" +
 		popup.find("#unitid").change(function () {
 			var sensortype = parseInt(popup.find("#type").val());
 			OSApp.Analog.updateSensorVisibility(popup, sensortype);
+		});
+
+		popup.find("#sub").change(function () {
+			OSApp.Analog.updateSensorVisibility(popup, parseInt(popup.find("#type").val()));
 		});
 
 		//SMT 100 Toolbox function: SET ID

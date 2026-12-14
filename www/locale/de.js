@@ -2384,6 +2384,17 @@
     "Sensor Assistant": "Sensor-Assistent",
     "Sensor assistant: set up a new SMT100": "Sensor-Assistent: neuen SMT100 einrichten",
     "The sensor assistant sets the address of a new SMT100 and creates its sensors.": "Der Sensor-Assistent setzt die Adresse eines neuen SMT100 und legt seine Sensoren an.",
-    "Set up a new sensor with the assistant": "Neuen Sensor mit dem Assistenten einrichten"
+    "Set up a new sensor with the assistant": "Neuen Sensor mit dem Assistenten einrichten",
+    "Coco coir": "Kokos",
+    "Rock wool": "Steinwolle",
+    "Mineral soil (factory calibration)": "Mineralboden (Werkskalibrierung)",
+    "Please select": "Bitte wählen",
+    "None (20 °C)": "Keiner (20 °C)",
+    "Permittivity sensor": "Permittivitäts-Sensor",
+    "Substrate temperature sensor": "Temperatursensor im Substrat",
+    "Permittivity of the dry substrate": "Permittivität des trockenen Substrats",
+    "Porosity %": "Porosität %",
+    "Please select the permittivity sensor": "Bitte den Permittivitäts-Sensor auswählen",
+    "Converts the permittivity of a SMT100 (permittivity mode) into the water content of the substrate. The factory value of the SMT100 is calibrated for mineral soil and reads far too low in peat, coco coir or rock wool. The presets are typical values; for best accuracy choose Custom and enter the permittivity measured in the dry substrate.": "Rechnet die Permittivität eines SMT100 (Permittivitäts-Modus) in den Wassergehalt des Substrats um. Der Werkswert des SMT100 ist für Mineralböden kalibriert und zeigt in Torf, Kokos oder Steinwolle viel zu niedrige Werte. Die Voreinstellungen sind typische Richtwerte; am genauesten wird es mit „Benutzerdefiniert“ und der im trockenen Substrat gemessenen Permittivität."
   }
 }
