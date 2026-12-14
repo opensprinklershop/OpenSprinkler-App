@@ -1694,14 +1694,52 @@ html.theme-colorful .station-status.off:after {
 }
 .ota-changelog-scrollbox {
     max-height: 8em;
-    overflow: auto;
-    white-space: pre;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    white-space: normal;
+    text-align: left;
+    font-weight: normal;
+    text-shadow: none;
     border: 1px solid #ccc;
     border-radius: 4px;
     margin-top: 0.4em;
     padding: 6px 8px;
     font-size: 0.85em;
     line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+.ota-changelog-scrollbox.ota-changelog-large {
+    max-height: 14em;
+    max-height: min(14em, 35vh);
+    margin: 8px 0;
+}
+.ota-changelog-heading {
+    font-weight: bold;
+    font-size: 1.1em;
+    margin: 0.7em 0 0.3em;
+}
+.ota-changelog-body > :first-child {
+    margin-top: 0;
+}
+.ota-changelog-body ul {
+    margin: 0.3em 0;
+    padding-left: 1.3em;
+    list-style: disc outside;
+}
+.ota-changelog-body li {
+    margin: 0 0 0.5em;
+    white-space: normal;
+}
+.ota-changelog-body p {
+    margin: 0.3em 0;
+}
+.ota-changelog-body code {
+    font-family: monospace;
+    font-size: 0.95em;
+    background: rgba(128, 128, 128, 0.18);
+    border-radius: 3px;
+    padding: 0 3px;
 }
 .info-card {
     margin-top: 5px;

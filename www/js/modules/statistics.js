@@ -19,6 +19,7 @@ OSApp.Statistics = OSApp.Statistics || {};
 // --- State ---
 OSApp.Statistics._charts = [];
 OSApp.Statistics._refreshTimer = null;
+OSApp.Statistics._refreshSeq = 0;
 OSApp.Statistics._range = 7; // default: 7 days
 
 // --- Theme helper ---
@@ -87,6 +88,16 @@ OSApp.Statistics.destroyCharts = function() {
 		try { OSApp.Statistics._charts[ i ].destroy(); } catch ( e ) { /* ignore */ }
 	}
 	OSApp.Statistics._charts = [];
+};
+
+OSApp.Statistics._renderChart = function( container, opts ) {
+	if ( !container || !container.isConnected ) { return; }
+	var chart = new ApexCharts( container, opts );
+	var p = chart.render();
+	if ( p && typeof p.catch === "function" ) {
+		p.catch( function() { /* ignore if container detached during render */ } );
+	}
+	OSApp.Statistics._charts.push( chart );
 };
 
 // --- Data Loading ---
@@ -253,9 +264,7 @@ OSApp.Statistics.buildDailyRuntimeChart = function( container, data, theme ) {
 		}
 	} );
 
-	var chart = new ApexCharts( container, opts );
-	chart.render();
-	OSApp.Statistics._charts.push( chart );
+	OSApp.Statistics._renderChart( container, opts );
 };
 
 OSApp.Statistics.buildDailyVolumeChart = function( container, data, theme ) {
@@ -294,9 +303,7 @@ OSApp.Statistics.buildDailyVolumeChart = function( container, data, theme ) {
 		}
 	} );
 
-	var chart = new ApexCharts( container, opts );
-	chart.render();
-	OSApp.Statistics._charts.push( chart );
+	OSApp.Statistics._renderChart( container, opts );
 };
 
 OSApp.Statistics.buildStationRuntimeChart = function( container, data, theme ) {
@@ -341,9 +348,7 @@ OSApp.Statistics.buildStationRuntimeChart = function( container, data, theme ) {
 		}
 	} );
 
-	var chart = new ApexCharts( container, opts );
-	chart.render();
-	OSApp.Statistics._charts.push( chart );
+	OSApp.Statistics._renderChart( container, opts );
 };
 
 OSApp.Statistics.buildWaterLevelChart = function( container, data, theme ) {
@@ -402,9 +407,7 @@ OSApp.Statistics.buildWaterLevelChart = function( container, data, theme ) {
 		}
 	} );
 
-	var chart = new ApexCharts( container, opts );
-	chart.render();
-	OSApp.Statistics._charts.push( chart );
+	OSApp.Statistics._renderChart( container, opts );
 };
 
 OSApp.Statistics.buildProgramChart = function( container, data, theme ) {
@@ -457,13 +460,12 @@ OSApp.Statistics.buildProgramChart = function( container, data, theme ) {
 		}
 	} );
 
-	var chart = new ApexCharts( container, opts );
-	chart.render();
-	OSApp.Statistics._charts.push( chart );
+	OSApp.Statistics._renderChart( container, opts );
 };
 
 // --- Main Page ---
 OSApp.Statistics.displayPage = function() {
+	OSApp.Statistics._refreshSeq++;
 	OSApp.Statistics.destroyCharts();
 	if ( OSApp.Statistics._refreshTimer ) {
 		clearInterval( OSApp.Statistics._refreshTimer );
@@ -519,6 +521,7 @@ OSApp.Statistics.displayPage = function() {
 	} );
 
 	page.one( "pagehide", function() {
+		OSApp.Statistics._refreshSeq++;
 		OSApp.Statistics.destroyCharts();
 		if ( OSApp.Statistics._refreshTimer ) {
 			clearInterval( OSApp.Statistics._refreshTimer );
@@ -527,11 +530,12 @@ OSApp.Statistics.displayPage = function() {
 		page.detach();
 	} );
 
+	page.one( "pageshow", function() {
+		OSApp.Statistics.refresh( page );
+	} );
+
 	$( "#statistics" ).remove();
 	$.mobile.pageContainer.append( page );
-	$.mobile.pageContainer.pagecontainer( "change", page );
-
-	OSApp.Statistics.refresh( page );
 
 	// Auto-refresh every 5 minutes
 	OSApp.Statistics._refreshTimer = setInterval( function() {
@@ -542,6 +546,10 @@ OSApp.Statistics.displayPage = function() {
 };
 
 OSApp.Statistics.refresh = function( page ) {
+	if ( !page || !page.length || !page[ 0 ].isConnected ) {
+		return;
+	}
+
 	// The statistics page is entirely chart-driven; make sure the charting
 	// library is loaded before rendering (it is kept off the critical path).
 	if ( typeof window.ApexCharts === "undefined" ) {
@@ -552,10 +560,15 @@ OSApp.Statistics.refresh = function( page ) {
 	}
 
 	var range = OSApp.Statistics._range;
+	var seq = ++OSApp.Statistics._refreshSeq;
 
-	OSApp.UIDom.showLoading( "#stats-kpi" );
+	OSApp.UIDom.showLoading( page.find( "#stats-kpi" ) );
 
 	OSApp.Statistics.loadData( range ).then( function( logData, wlData, flData ) {
+		if ( seq !== OSApp.Statistics._refreshSeq || !page[ 0 ] || !page[ 0 ].isConnected ) {
+			return;
+		}
+
 		// Handle jQuery.when wrapping: each arg is [data, status, jqXHR]
 		var logs = Array.isArray( logData ) ? logData : ( logData && logData[ 0 ] ? logData : [] );
 		var wl = Array.isArray( wlData ) ? wlData : ( wlData && wlData[ 0 ] ? wlData : [] );
@@ -597,6 +610,9 @@ OSApp.Statistics.refresh = function( page ) {
 			OSApp.Statistics.buildProgramChart( progEl, data, theme );
 		}
 	}, function() {
+		if ( seq !== OSApp.Statistics._refreshSeq || !page[ 0 ] || !page[ 0 ].isConnected ) {
+			return;
+		}
 		page.find( "#stats-kpi" ).html(
 			"<p class='center'>" + OSApp.Language._( "Error retrieving log data. Please refresh to try again." ) + "</p>"
 		);
