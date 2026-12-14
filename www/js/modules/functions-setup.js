@@ -166,7 +166,10 @@ OSApp.MainFunctions.menuVisibility = function( stored, effective, supported ) {
 		programs: has( "classic" ),
 		sensors: has( "sensors" ) || ( !!supported.cs && has( "cs" ) ),
 		cs: !!supported.cs && has( "cs" ),
-		csSetup: !!supported.irx && ( !supported.cs || has( "cs" ) ),
+		// Crop steering is reached from the start page (main functions) and set up
+		// from its page; the side menu keeps the setup only for firmware with crop
+		// steering but without that page
+		csSetup: !!supported.irx && !supported.cs,
 		wb: !!supported.irx && has( "wb" )
 	};
 };
