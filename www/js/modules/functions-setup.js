@@ -166,11 +166,10 @@ OSApp.MainFunctions.menuVisibility = function( stored, effective, supported ) {
 		programs: has( "classic" ),
 		sensors: has( "sensors" ) || ( !!supported.cs && has( "cs" ) ),
 		cs: !!supported.cs && has( "cs" ),
-		// Crop steering is reached from the start page (main functions) and set up
-		// from its page; the side menu keeps the setup only for firmware with crop
-		// steering but without that page
-		csSetup: !!supported.irx && !supported.cs,
-		wb: !!supported.irx && has( "wb" )
+		// Crop steering and the water balance are reached from the start page (main
+		// functions) and set up from their pages; the side menu keeps the crop
+		// steering setup only for firmware with crop steering but without that page
+		csSetup: !!supported.irx && !supported.cs
 	};
 };
 
@@ -759,9 +758,6 @@ OSApp.MainFunctions.applyMenu = function( panel ) {
 	}
 	if ( !visible.csSetup ) {
 		panel.find( "a[href='#cropsteering']" ).closest( "li" ).addClass( "hidden" );
-	}
-	if ( !visible.wb ) {
-		panel.find( "a[href='#waterbalance']" ).closest( "li" ).addClass( "hidden" );
 	}
 };
 
