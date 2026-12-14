@@ -2653,7 +2653,7 @@ OSApp.Analog.substrateEditorHtml = function(sensor) {
 		"</div>" +
 		"<label for='alpha'>" + _( "Mixing exponent α" ) + "</label>" +
 		"<input type='number' id='alpha' data-mini='true' inputmode='decimal' step='0.01' min='-1' max='1' value='" + alpha + "'>" +
-		"<p class='rain-desc smaller'>" + _( "0.5 = CRIM (default), 0.33 = Looyenga. Allowed: 0.05 to 1." ) + "</p>" +
+		"<p class='rain-desc smaller'>" + _( "0.5 = CRIM (default), 0.33 = Looyenga. Allowed: 0.05 to 1, or -1 to -0.05." ) + "</p>" +
 		"<label for='tc'><input data-mini='true' id='tc' type='checkbox' " + ( tc ? "checked='checked'" : "" ) + ">" +
 			_( "Correct the permittivity of water by temperature" ) + "</label>" +
 		"<p class='rain-desc smaller'>" +
@@ -2924,7 +2924,7 @@ OSApp.Analog.saveSensor = function(popup, sensor, callback) {
 		if (popup.find("#alpha").length) {
 			var alphaVal = OSApp.Analog.validAlpha(popup.find("#alpha").val());
 			if (alphaVal === null) {
-				OSApp.Errors.showError(OSApp.Language._("The mixing exponent α must be between 0.05 and 1"));
+				OSApp.Errors.showError(OSApp.Language._("The mixing exponent α must be between 0.05 and 1 or between -1 and -0.05"));
 				return;
 			}
 			sensorOut.alpha = alphaVal;

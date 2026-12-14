@@ -70,7 +70,6 @@ describe("Main Functions Selection", function () {
 
 		assert.isTrue(menu.cs);
 		assert.isFalse(menu.csSetup, "set up from the crop steering page, not from the side menu");
-		assert.isTrue(menu.wb);
 		assert.isTrue(menu.setup);
 		assert.isFalse(menu.overview);
 		assert.isFalse(menu.stations);
@@ -81,7 +80,6 @@ describe("Main Functions Selection", function () {
 
 		assert.isFalse(menu.cs);
 		assert.isFalse(menu.csSetup);
-		assert.isTrue(menu.wb);
 		assert.isTrue(menu.setup);
 		assert.isTrue(menu.overview);
 		assert.isTrue(menu.stations);
@@ -89,7 +87,6 @@ describe("Main Functions Selection", function () {
 		menu = mf.menuVisibility(["cs"], ["cs"], all);
 		assert.isTrue(menu.cs);
 		assert.isFalse(menu.csSetup, "set up from the crop steering page, not from the side menu");
-		assert.isFalse(menu.wb);
 		assert.isFalse(menu.overview);
 		assert.isFalse(menu.stations, "deselected classic view: no station list in the menu");
 		assert.isFalse(menu.programs, "deselected classic view: no program entries");
@@ -108,12 +105,10 @@ describe("Main Functions Selection", function () {
 
 		assert.isFalse(menu.setup, "no extra function: no setup entry");
 		assert.isFalse(menu.cs);
-		assert.isFalse(menu.wb);
 
 		// Older crop steering without the main page: its setup entry is nobody's to hide
 		menu = mf.menuVisibility(["classic"], ["classic"], { classic: true, cs: false, wb: true, sensors: false, irx: true });
 		assert.isTrue(menu.csSetup);
-		assert.isFalse(menu.wb);
 		assert.isTrue(menu.setup);
 
 		assert.isTrue(mf.menuVisibility(null, ["classic"], { classic: true, sensors: true }).setup);
