@@ -462,7 +462,7 @@ OSApp.UIDom.showHomeMenu = ( function() {
 				"<li><a href='#preview' class='squeeze'>" + OSApp.Language._( "Preview Programs" ) + "</a></li>" +
 				"<li><a href='#logs'>" + OSApp.Language._( "View Logs" ) + "</a></li>" +
 				// An evaluation, so it sits with the logs here, not in the side menu
-				( OSApp.IrrigationExt && OSApp.IrrigationExt.isSupported() ? "<li><a href='#wateruse'>" + OSApp.Language._( "Water Use per Station" ) + "</a></li>" : "" ) +
+				"<li class='irx-home-wateruse'" + ( OSApp.IrrigationExt && OSApp.IrrigationExt.isSupported() ? "" : " style='display:none'" ) + "><a href='#wateruse'>" + OSApp.Language._( "Water Use per Station" ) + "</a></li>" +
 				// On OpenSprinklerShop firmware (ASB) the sensor chart shows the same log and more
 				( OSApp.Supported.sensors() && !OSApp.Analog.checkAnalogSensorAvail() ? "<li><a href='#sensor-logs'>" + OSApp.Language._( "Sensor Logs" ) + "</a></li>" : "" ) +
 				"<li data-role='list-divider'>" + OSApp.Language._( "Programs and Settings" ) + "</li>" +
@@ -493,6 +493,16 @@ OSApp.UIDom.showHomeMenu = ( function() {
 		// Entries of main functions that are not selected stay out
 		if ( OSApp.MainFunctions && OSApp.MainFunctions.applyHomeMenu ) {
 			OSApp.MainFunctions.applyHomeMenu( popup );
+
+		// Ask the controller about the irrigation extensions if nothing has yet
+		// (the side menu did that before, now this menu needs it on its own)
+		if ( OSApp.IrrigationExt && !OSApp.IrrigationExt.isSupported() ) {
+			OSApp.IrrigationExt.probe( function( supported ) {
+				if ( supported ) {
+					popup.find( ".irx-home-wateruse" ).show();
+				}
+			} );
+		}
 		}
 	}
 

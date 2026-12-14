@@ -384,7 +384,16 @@ OSApp.IrrigationExt.openPage = function( opt ) {
 
 	OSApp.UIDom.changeHeader( {
 		title: opt.title,
-		leftBtn: {
+
+		// As start page (e.g. the water balance as the only main function) there
+		// is nothing to go back to: the button opens the menu, as on the other start pages
+		leftBtn: OSApp.MainFunctions && OSApp.MainFunctions.startId() === opt.id ? {
+			icon: "bullets",
+			on: function() {
+				OSApp.uiState.openPanel();
+				return false;
+			}
+		} : {
 			icon: "carat-l",
 			text: OSApp.Language._( "Back" ),
 			class: "ui-toolbar-back-btn",
@@ -396,6 +405,10 @@ OSApp.IrrigationExt.openPage = function( opt ) {
 			icon: "refresh",
 			text: screen.width >= 500 ? OSApp.Language._( "Refresh" ) : "",
 			on: function() {
+
+				// Without it a refresh with unchanged values looks like a dead button;
+				// every refresh function hides the loader again
+				$.mobile.loading( "show" );
 				opt.refresh( page, true );
 			}
 		}
