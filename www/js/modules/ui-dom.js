@@ -258,6 +258,8 @@ OSApp.UIDom.launchApp = function() {
 			OSApp.IrrigationExt.displayLeakDetection();
 		} else if ( hash === "#cropsteering" && OSApp.IrrigationExt.isSupported() ) {
 			OSApp.IrrigationExt.displayCropSteering();
+		} else if ( hash === "#cropsteering-main" ) {
+			OSApp.CropSteeringMain.displayPage();
 		} else if ( hash === "#wateruse" && OSApp.IrrigationExt.isSupported() ) {
 			OSApp.IrrigationExt.displayWaterUse();
 		} else if ( hash === "#preview" ) {
@@ -833,7 +835,7 @@ OSApp.UIDom.bindPanel = function() {
 		return false;
 	} );
 
-	panel.find( ".irrig-ext-menu a" ).on( "click", function() {
+	panel.find( ".irrig-ext-menu a, .csm-menu a" ).on( "click", function() {
 		OSApp.UIDom.changePage( $( this ).attr( "href" ) );
 		return false;
 	} );
@@ -1038,6 +1040,9 @@ OSApp.UIDom.bindPanel = function() {
 				// Water balance, leak detection, crop steering and water use: only when
 				// the controller answers the /wb probe (firmware 2.4.0(231)+ on ESP32/OSPi)
 				OSApp.IrrigationExt.updateMenu( panel, listview );
+
+				// Crop steering main page: only when /cg has the newer functions
+				OSApp.CropSteeringMain.updateMenu( panel, listview );
 
 				// Update ESP32 Mode and sub-menu visibility
 				if ( OSApp.ESP32Mode && typeof OSApp.ESP32Mode.isESP32Supported === "function" && OSApp.ESP32Mode.isESP32Supported() ) {

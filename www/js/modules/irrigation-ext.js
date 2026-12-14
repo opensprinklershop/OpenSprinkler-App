@@ -28,8 +28,13 @@ OSApp.IrrigationExt.WB_KEYS = [ "en", "et0", "rain", "temp", "reff", "et0d" ];
 OSApp.IrrigationExt.WB_ZONE_KEYS = [ "sid", "kc", "pr", "area", "fc", "wp", "root", "mad", "eff", "max", "sn", "sw" ];
 OSApp.IrrigationExt.WB_ZONE_DEFAULTS = { sid: 0, kc: 1, pr: 0, area: 0, fc: 30, wp: 12, root: 200, mad: 50, eff: 80, max: 100, sn: 0, sw: 100 };
 OSApp.IrrigationExt.LK_KEYS = [ "en", "act", "ithr", "idly", "iwin", "hi", "lo", "ddly", "hold" ];
-OSApp.IrrigationExt.CG_ZONE_KEYS = [ "sid", "sn", "ec", "stale", "p1", "p2", "p3", "vt", "vm", "shot", "gap", "max", "ecm", "ecb" ];
-OSApp.IrrigationExt.CG_ZONE_DEFAULTS = { sid: 0, sn: 0, ec: 0, stale: 1800, p1: 480, p2: 660, p3: 960, vt: 45, vm: 40, shot: 30, gap: 900, max: 20, ecm: 0, ecb: 25 };
+
+// "str" (strategy), "dbl"/"dbh" (overnight dryback band) and "fmax" (shots of
+// a fill-up run) came with the crop steering main page; older firmware does
+// not send them. The band has no fixed default: left out, the firmware takes
+// the one of the strategy, so it is always sent when it is known.
+OSApp.IrrigationExt.CG_ZONE_KEYS = [ "sid", "sn", "ec", "stale", "p1", "p2", "p3", "vt", "vm", "shot", "gap", "max", "ecm", "ecb", "str", "dbl", "dbh", "fmax" ];
+OSApp.IrrigationExt.CG_ZONE_DEFAULTS = { sid: 0, sn: 0, ec: 0, stale: 1800, p1: 480, p2: 660, p3: 960, vt: 45, vm: 40, shot: 30, gap: 900, max: 20, ecm: 0, ecb: 25, str: 0, fmax: 6 };
 
 // --- State ---
 OSApp.IrrigationExt._probeKey = null;
@@ -219,9 +224,28 @@ OSApp.IrrigationExt.save = function( endpoint, config, zoneDefaults ) {
 	return OSApp.IrrigationExt.request( endpoint, { json: JSON.stringify( compact ) } );
 };
 
-OSApp.IrrigationExt.showFailure = function() {
+// Message for a failed request. The controller answers a rejected call with
+// {"result":<code>} instead of the section object; anything else (no reply,
+// plain text) is a connection problem.
+OSApp.IrrigationExt.errorMessage = function( reply ) {
+	var _ = OSApp.Language._,
+		messages = {
+			2: _( "Check device password and try again." ),
+			16: _( "A required field is missing." ),
+			17: _( "A value is out of range." ),
+			18: _( "A field has an invalid format." ),
+			48: _( "Operation not permitted." )
+		};
+
+	if ( reply && typeof reply === "object" && typeof reply.result === "number" && reply.result !== 1 ) {
+		return ( messages[ reply.result ] || _( "Please check input and try again." ) ) + " (Error " + reply.result + ")";
+	}
+	return _( "Error connecting to device" );
+};
+
+OSApp.IrrigationExt.showFailure = function( reply ) {
 	$.mobile.loading( "hide" );
-	OSApp.Errors.showError( OSApp.Language._( "Error connecting to device" ) );
+	OSApp.Errors.showError( OSApp.IrrigationExt.errorMessage( reply ) );
 };
 
 // ============================================================================
@@ -998,7 +1022,40 @@ OSApp.IrrigationExt.cgConfig = function( data ) {
 	return config;
 };
 
-OSApp.IrrigationExt.cgZoneFields = function( zone, taken ) {
+// Does the controller know strategy, dryback band and fill-up (see crop-steering-main.js)?
+OSApp.IrrigationExt.cgExtended = function( data ) {
+	return OSApp.CropSteeringMain.isSupported() || OSApp.CropSteeringMain.replySupports( data ) === true;
+};
+
+OSApp.IrrigationExt.cgStrategyNames = function() {
+	var _ = OSApp.Language._;
+	return [ _( "None" ), _( "Vegetative" ), _( "Generative" ) ];
+};
+
+OSApp.IrrigationExt.cgZoneFields = function( zone, taken, extended ) {
+	var _ = OSApp.Language._,
+		fields = OSApp.IrrigationExt.cgBaseFields( zone, taken ),
+		names = OSApp.IrrigationExt.cgStrategyNames(),
+		options = "",
+		i;
+
+	if ( !extended ) {
+		return fields;
+	}
+
+	for ( i = 0; i < names.length; i++ ) {
+		options += "<option value='" + i + "'" + ( i === ( parseInt( zone.str, 10 ) || 0 ) ? " selected='selected'" : "" ) + ">" + names[ i ] + "</option>";
+	}
+
+	return fields.concat( [
+		{ key: "str", type: "select", label: _( "Strategy" ), options: options },
+		{ key: "dbl", label: _( "Dryback overnight from (%)" ), min: 0, max: 100 },
+		{ key: "dbh", label: _( "Dryback overnight to (%)" ), min: 0, max: 100 },
+		{ key: "fmax", label: _( "Max. shots of a fill-up run" ), min: 1, max: 30, step: 1, wide: true }
+	] );
+};
+
+OSApp.IrrigationExt.cgBaseFields = function( zone, taken ) {
 	var _ = OSApp.Language._;
 	return [
 		{ key: "sid", type: "select", label: _( "Station" ), options: OSApp.IrrigationExt.stationOptions( zone.sid, taken ) },
@@ -1021,9 +1078,10 @@ OSApp.IrrigationExt.cgZoneFields = function( zone, taken ) {
 OSApp.IrrigationExt.cgEditZone = function( page, data, index ) {
 	var _ = OSApp.Language._,
 		config = OSApp.IrrigationExt.cgConfig( data ),
+		extended = OSApp.IrrigationExt.cgExtended( data ),
 		isNew = index < 0,
 		taken = [],
-		zone, i;
+		zone, band, i;
 
 	for ( i = 0; i < config.zones.length; i++ ) {
 		if ( i !== index ) {
@@ -1048,9 +1106,15 @@ OSApp.IrrigationExt.cgEditZone = function( page, data, index ) {
 		zone = config.zones[ index ];
 	}
 
+	// The editor needs a band to show: the one of the strategy, vegetative without one
+	if ( extended && ( typeof zone.dbl !== "number" || typeof zone.dbh !== "number" ) ) {
+		band = OSApp.CropSteeringMain.defaultBand( zone.str ) || OSApp.CropSteeringMain.defaultBand( 1 );
+		zone = $.extend( {}, zone, { dbl: band[ 0 ], dbh: band[ 1 ] } );
+	}
+
 	OSApp.IrrigationExt.showEditor( {
 		title: isNew ? _( "Add Zone" ) : _( "Edit Zone" ),
-		fields: OSApp.IrrigationExt.cgZoneFields( zone, taken ),
+		fields: OSApp.IrrigationExt.cgZoneFields( zone, taken, extended ),
 		values: zone,
 		hint: _( "Do not put a steered station into a program as well. Without a valid VWC reading no shot is given." ),
 		validate: function( values ) {
@@ -1063,6 +1127,9 @@ OSApp.IrrigationExt.cgEditZone = function( page, data, index ) {
 			if ( values.vm > values.vt ) {
 				return _( "The maintenance threshold must not be above the target VWC." );
 			}
+			if ( extended && values.dbl >= values.dbh ) {
+				return _( "The dryback band must run from a lower to a higher value." );
+			}
 			return "";
 		},
 		save: function( values ) {
@@ -1074,6 +1141,24 @@ OSApp.IrrigationExt.cgEditZone = function( page, data, index ) {
 			OSApp.IrrigationExt.cgSave( page, config );
 		}
 	} );
+
+	// Picking another strategy moves the band along, unless it was tuned by hand
+	if ( extended ) {
+		$( "#irxEditor" ).data( "str", parseInt( zone.str, 10 ) || 0 ).on( "change", "#irx-ed-str", function() {
+			var popup = $( "#irxEditor" ),
+				next = parseInt( $( this ).val(), 10 ) || 0,
+				current = {
+					str: popup.data( "str" ),
+					dbl: OSApp.IrrigationExt.parseNum( popup.find( "#irx-ed-dbl" ).val() ),
+					dbh: OSApp.IrrigationExt.parseNum( popup.find( "#irx-ed-dbh" ).val() )
+				},
+				changed = OSApp.CropSteeringMain.withStrategy( current, next );
+
+			popup.data( "str", next );
+			popup.find( "#irx-ed-dbl" ).val( changed.dbl );
+			popup.find( "#irx-ed-dbh" ).val( changed.dbh );
+		} );
+	}
 };
 
 OSApp.IrrigationExt.cgSave = function( page, config ) {
@@ -1090,6 +1175,7 @@ OSApp.IrrigationExt.cgStateHtml = function( data ) {
 		minToHHMM = OSApp.IrrigationExt.minToHHMM,
 		zones = Array.isArray( data.zones ) ? data.zones : [],
 		phases = [ _( "Dryback" ), _( "P1 Saturation" ), _( "P2 Maintenance" ) ],
+		strategies = OSApp.IrrigationExt.cgStrategyNames(),
 		html = "",
 		i, zone, valid;
 
@@ -1114,6 +1200,8 @@ OSApp.IrrigationExt.cgStateHtml = function( data ) {
 			OSApp.IrrigationExt.kv( _( "VWC sensor" ), OSApp.IrrigationExt.sensorName( zone.sn ) ) +
 			OSApp.IrrigationExt.kv( _( "VWC now" ), valid ? num( zone.vwc, 1 ) + " %" : _( "no valid reading" ) ) +
 			OSApp.IrrigationExt.kv( _( "Target / maintenance" ), num( zone.vt, 1 ) + " % / " + num( zone.vm, 1 ) + " %" ) +
+			( typeof zone.str !== "undefined" ? OSApp.IrrigationExt.kv( _( "Strategy" ), ( strategies[ zone.str ] || strategies[ 0 ] ) +
+				( zone.dbh > zone.dbl ? " · " + _( "Dryback overnight" ) + " " + num( zone.dbl, 1 ) + "–" + num( zone.dbh, 1 ) + " %" : "" ) ) : "" ) +
 			OSApp.IrrigationExt.kv( _( "Peak today" ), num( zone.peak, 1 ) + " %" ) +
 			OSApp.IrrigationExt.kv( _( "Dryback so far" ), num( zone.db, 1 ) + " %" ) +
 			OSApp.IrrigationExt.kv( _( "Shots today" ), ( parseInt( zone.n, 10 ) || 0 ) + ( zone.max ? " / " + zone.max : "" ) +
@@ -1172,7 +1260,7 @@ OSApp.IrrigationExt.displayCropSteering = function() {
 	var _ = OSApp.Language._,
 		page = OSApp.IrrigationExt.openPage( {
 			id: "cropsteering",
-			title: _( "Crop Steering" ),
+			title: _( "Crop Steering Setup" ),
 			refresh: OSApp.IrrigationExt.cgRefresh,
 			interval: 30000
 		} );
@@ -1205,8 +1293,13 @@ OSApp.IrrigationExt.displayCropSteering = function() {
 	} );
 
 	$.mobile.loading( "show" );
+
+	// The editor shows strategy, dryback band and fill-up only when the
+	// controller knows them, so that is settled before the first zone is drawn
 	OSApp.IrrigationExt.loadSensors().then( function() {
-		OSApp.IrrigationExt.cgRefresh( page, true );
+		OSApp.CropSteeringMain.probe( function() {
+			OSApp.IrrigationExt.cgRefresh( page, true );
+		} );
 	} );
 };
 
