@@ -315,7 +315,9 @@ self.addEventListener("fetch", function (e) {
                     }
                     return response;
                 }).catch(function () {
-                    return caches.match(e.request).then(function (cachedResponse) {
+                    // ignoreSearch: the stylesheets carry a build stamp (?v=...),
+                    // the precache list holds them without it
+                    return caches.match(e.request, { ignoreSearch: true }).then(function (cachedResponse) {
                         return cachedResponse || new Response("Static asset offline and not cached", {
                             status: 503,
                             statusText: "Service Unavailable",
