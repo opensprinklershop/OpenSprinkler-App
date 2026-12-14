@@ -478,6 +478,11 @@ OSApp.UIDom.showHomeMenu = ( function() {
 				"</div>"
 				: "<li><a class='ui-btn red' href='#stop-all'>" + OSApp.Language._( "Stop All Stations" ) + "</a></li></ul>" ) +
 		"</div>" );
+
+		// Entries of main functions that are not selected stay out
+		if ( OSApp.MainFunctions && OSApp.MainFunctions.applyHomeMenu ) {
+			OSApp.MainFunctions.applyHomeMenu( popup );
+		}
 	}
 
 	function begin( btn ) {

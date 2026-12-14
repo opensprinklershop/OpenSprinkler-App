@@ -3553,6 +3553,26 @@ html.theme-modern .card-group:empty {
     gap: 4px;
     min-width: 0;
 }
+img.irx-zone-img {
+    flex: 0 0 auto;
+    width: 44px;
+    height: 44px;
+    margin-right: 6px;
+    border-radius: 10px;
+    object-fit: cover;
+}
+.csm-zone-id {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+.csm-zone-id img.irx-zone-img {
+    width: 60px;
+    height: 60px;
+    margin: 0;
+    border-radius: 12px;
+}
 a.irx-zone-settings {
     flex: 0 0 auto;
     display: inline-flex;

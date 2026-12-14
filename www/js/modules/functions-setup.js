@@ -61,6 +61,7 @@ OSApp.MainFunctions._state = {
 	storeFailed: false,	// true: the store did not answer this time
 	incomplete: false,	// true: a section did not answer, what the controller supports is not known
 	supported: { classic: true, cs: false, wb: false, sensors: false, irx: false },
+	programsOff: [],	// programs switched off with the classic view: [ { i: index, n: name } ]
 	info: { cg: null, wb: null }
 };
 
@@ -161,7 +162,9 @@ OSApp.MainFunctions.menuVisibility = function( stored, effective, supported ) {
 	return {
 		setup: !!( supported.cs || supported.wb || supported.sensors ),
 		overview: start === OSApp.MainFunctions.OVERVIEW_HASH,
-		stations: start !== "#sprinklers",
+		stations: has( "classic" ) && start !== "#sprinklers",
+		programs: has( "classic" ),
+		sensors: has( "sensors" ) || ( !!supported.cs && has( "cs" ) ),
 		cs: !!supported.cs && has( "cs" ),
 		csSetup: !!supported.irx && ( !supported.cs || has( "cs" ) ),
 		wb: !!supported.irx && has( "wb" )
@@ -177,6 +180,16 @@ OSApp.MainFunctions.changes = function( before, after, state ) {
 		var was = before.indexOf( entry.id ) !== -1,
 			is = after.indexOf( entry.id ) !== -1,
 			known = entry.endpoint && state && state[ entry.id ];
+
+		// Classic view, state.classic: { running: enabled programs, restorable: switched off ones to enable again }
+		if ( entry.id === "classic" ) {
+			if ( state && state.classic && was && !is && state.classic.running ) {
+				out.off.push( "classic" );
+			} else if ( state && state.classic && !was && is && state.classic.restorable ) {
+				out.on.push( "classic" );
+			}
+			return;
+		}
 
 		if ( !known || was === is ) {
 			return;
@@ -256,7 +269,7 @@ OSApp.MainFunctions.writeCache = function() {
 	var state = OSApp.MainFunctions._state,
 		map = OSApp.MainFunctions.readCache();
 
-	map[ state.key ] = { s: state.stored, e: state.effective, l: state.local ? 1 : 0 };
+	map[ state.key ] = { s: state.stored, e: state.effective, l: state.local ? 1 : 0, po: state.programsOff };
 	try {
 		OSApp.Storage.setItemSync( OSApp.MainFunctions.CACHE_KEY, JSON.stringify( map ) );
 	} catch {
@@ -377,6 +390,7 @@ OSApp.MainFunctions.load = function( force ) {
 			cached = mf.cached();
 			if ( got.ap && typeof got.ap === "object" ) {
 				stored = got.ap[ mf.CONFIG_KEY ] && Array.isArray( got.ap[ mf.CONFIG_KEY ].sel ) ? mf.normalize( got.ap[ mf.CONFIG_KEY ].sel ) : null;
+				state.programsOff = mf.programList( got.ap[ mf.CONFIG_KEY ] && got.ap[ mf.CONFIG_KEY ].po );
 
 				// Kept in this app while the firmware had no store: hand it over now
 				if ( stored === null && cached && cached.l === 1 && Array.isArray( cached.s ) ) {
@@ -387,6 +401,7 @@ OSApp.MainFunctions.load = function( force ) {
 			} else if ( got.ap === "unsupported" ) {
 				local = true;
 				stored = cached && cached.l === 1 && Array.isArray( cached.s ) ? mf.normalize( cached.s ) : null;
+				state.programsOff = mf.programList( cached && cached.po );
 				state.storeFailed = false;
 			} else {
 
@@ -488,7 +503,7 @@ OSApp.MainFunctions.writeStore = function( selection ) {
 	var mf = OSApp.MainFunctions,
 		partial = {};
 
-	partial[ mf.CONFIG_KEY ] = { v: mf.VERSION, sel: selection };
+	partial[ mf.CONFIG_KEY ] = { v: mf.VERSION, sel: selection, po: mf._state.programsOff };
 
 	return OSApp.IrrigationExt.request( "au", { json: JSON.stringify( partial ) }, { rawResult: true } ).then( function( reply ) {
 		var cache = OSApp.DeviceConfig ? OSApp.DeviceConfig.getCached() : null;
@@ -526,9 +541,73 @@ OSApp.MainFunctions.store = function( selection ) {
 	return mf.writeStore( selection ).then( done );
 };
 
+// A stored list of switched off programs, cleaned: [ { i, n } ]
+OSApp.MainFunctions.programList = function( list ) {
+	return Array.isArray( list ) ? list.filter( function( item ) {
+		return item && typeof item === "object" && Number.isInteger( item.i ) && item.i >= 0;
+	} ).map( function( item ) {
+		return { i: item.i, n: typeof item.n === "string" ? item.n : "" };
+	} ) : [];
+};
+
+// The programs of the controller: [ { i, n, en } ]
+OSApp.MainFunctions.programs = function() {
+	var controller = OSApp.currentSession.controller || {},
+		pd = controller.programs && Array.isArray( controller.programs.pd ) ? controller.programs.pd : [];
+
+	return pd.map( function( program, i ) {
+		var data = OSApp.Programs.readProgram( program );
+		return { i: i, n: data.name || "", en: data.en ? 1 : 0 };
+	} );
+};
+
+// Which of the stored programs are to be enabled again: index and name must still match
+OSApp.MainFunctions.restorable = function( off, programs ) {
+	return OSApp.MainFunctions.programList( off ).filter( function( item ) {
+		var program = programs[ item.i ];
+		return program && !program.en && ( !item.n || item.n === program.n );
+	} );
+};
+
+// Switch all enabled programs off (on: false) and remember them, or enable
+// the remembered ones again (on: true). Only the "en" flag of a program changes.
+OSApp.MainFunctions.setPrograms = function( on ) {
+	var mf = OSApp.MainFunctions,
+		state = mf._state,
+		programs = mf.programs(),
+		list = on ? mf.restorable( state.programsOff, programs ) : programs.filter( function( program ) {
+			return program.en;
+		} ),
+		chain = $.Deferred().resolve().promise();
+
+	list.forEach( function( program ) {
+		chain = chain.then( function() {
+			return OSApp.Firmware.sendToOS( "/cp?pw=&pid=" + program.i + "&en=" + ( on ? 1 : 0 ), "json" );
+		} );
+	} );
+
+	return chain.then( function() {
+		state.programsOff = on ? [] : list.map( function( program ) {
+			return { i: program.i, n: program.n };
+		} );
+
+		var defer = $.Deferred();
+		OSApp.Sites.updateController( function() {
+			defer.resolve( list.length );
+		}, function() {
+			defer.resolve( list.length );
+		} );
+		return defer.promise();
+	} );
+};
+
 // Switch crop steering or the water balance on or off on the controller: the
 // configuration is read and written back as it is, only "en" changes.
 OSApp.MainFunctions.setEnabled = function( id, on ) {
+	if ( id === "classic" ) {
+		return OSApp.MainFunctions.setPrograms( on );
+	}
+
 	var ext = OSApp.IrrigationExt,
 		state = OSApp.MainFunctions._state,
 		entry = OSApp.MainFunctions.entry( id ),
@@ -660,6 +739,24 @@ OSApp.MainFunctions.applyMenu = function( panel ) {
 	}
 };
 
+// The menu behind the footer button: programs and sensors only with their main functions
+OSApp.MainFunctions.applyHomeMenu = function( popup ) {
+	var mf = OSApp.MainFunctions,
+		visible = mf.menuVisibility( mf.storedSelection(), mf.selection(), mf.supported() ),
+		hide = function( hrefs ) {
+			hrefs.forEach( function( href ) {
+				popup.find( "a[href='" + href + "']" ).closest( "li, .ui-block-a" ).remove();
+			} );
+		};
+
+	if ( !visible.programs ) {
+		hide( [ "#preview", "#runonce", "#programs", "#show-hidden" ] );
+	}
+	if ( !visible.sensors ) {
+		hide( [ "#sensor-logs", "#analogsensorconfig", "#analogsensorchart" ] );
+	}
+};
+
 OSApp.MainFunctions.updateMenu = function( panel, listview ) {
 	OSApp.MainFunctions.applyMenu( panel );
 	if ( listview && listview.length && listview.data( "mobile-listview" ) ) {
@@ -717,7 +814,7 @@ OSApp.MainFunctions.note = function( id ) {
 	var _ = OSApp.Language._;
 
 	return {
-		classic: _( "Switching this off only hides the station list from the start page. Programs keep running and the station list stays in the menu." ),
+		classic: _( "Switching this off hides the station list and the programs from the start page and the menu. On request all programs are disabled; switched on again, they can be enabled again." ),
 		sensors: _( "Display only: nothing is switched on the controller." )
 	}[ id ] || "";
 };
@@ -808,9 +905,38 @@ OSApp.MainFunctions.ask = function( opt ) {
 OSApp.MainFunctions.question = function( id, on ) {
 	var _ = OSApp.Language._,
 		state = OSApp.MainFunctions._state,
-		data = state.info[ OSApp.MainFunctions.entry( id ).endpoint ] || {},
+		data = ( OSApp.MainFunctions.entry( id ).endpoint && state.info[ OSApp.MainFunctions.entry( id ).endpoint ] ) || {},
 		empty = !Array.isArray( data.zones ) || !data.zones.length,
 		texts;
+
+	if ( id === "classic" ) {
+		if ( !on ) {
+			return {
+				title: _( "Disable all programs?" ),
+				text: _( "Enabled programs: %s. Disabled, they no longer run by schedule. When the zones and programs are selected again, they can be enabled again." )
+					.replace( "%s", OSApp.MainFunctions.programs().filter( function( p ) {
+						return p.en;
+					} ).length ),
+				buttons: [
+					{ value: "do", text: _( "Disable programs" ), cls: "ui-btn-b" },
+					{ value: "skip", text: _( "Hide only" ) },
+					{ value: "cancel", text: _( "Cancel" ) }
+				]
+			};
+		}
+		return {
+			title: _( "Enable the programs again?" ),
+			text: _( "Programs disabled when the zones and programs were deselected: %s." )
+				.replace( "%s", OSApp.MainFunctions.restorable( state.programsOff, OSApp.MainFunctions.programs() ).map( function( p ) {
+					return p.n || ( _( "Program" ) + " " + ( p.i + 1 ) );
+				} ).join( ", " ) ),
+			buttons: [
+				{ value: "do", text: _( "Enable programs" ), cls: "ui-btn-b" },
+				{ value: "skip", text: _( "Leave them disabled" ) },
+				{ value: "cancel", text: _( "Cancel" ) }
+			]
+		};
+	}
 
 	if ( !on ) {
 		texts = id === "cs" ? {
@@ -949,7 +1075,13 @@ OSApp.MainFunctions.save = function( page ) {
 
 	changes = mf.changes( state.effective, selection, {
 		cs: state.info.cg ? { en: state.info.cg.en } : null,
-		wb: state.info.wb ? { en: state.info.wb.en } : null
+		wb: state.info.wb ? { en: state.info.wb.en } : null,
+		classic: {
+			running: mf.programs().some( function( p ) {
+				return p.en;
+			} ),
+			restorable: mf.restorable( state.programsOff, mf.programs() ).length > 0
+		}
 	} );
 	queue = changes.off.map( function( id ) {
 		return { id: id, on: false };
@@ -990,7 +1122,9 @@ OSApp.MainFunctions.commit = function( page, selection, switches ) {
 	Object.keys( switches ).forEach( function( id ) {
 		chain = chain.then( function() {
 			return mf.setEnabled( id, switches[ id ] ).then( function() {
-				done.push( mf.title( id ) + ": " + ( switches[ id ] ? _( "switched on" ) : _( "switched off" ) ) );
+				done.push( id === "classic" ?
+					( switches[ id ] ? _( "Programs enabled" ) : _( "Programs disabled" ) ) :
+					mf.title( id ) + ": " + ( switches[ id ] ? _( "switched on" ) : _( "switched off" ) ) );
 			} );
 		} );
 	} );
