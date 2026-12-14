@@ -4338,8 +4338,8 @@ OSApp.ESP32Mode.setupMatter = function() {
 
 				// A stored change is answered with the Matter object including "opts";
 				// a rejected one (wrong password, ...) with {"result":<code>}, which
-				// sendToOS still resolves.
-				if ( !reply || typeof reply !== "object" || typeof reply.result === "number" || !reply.opts ) {
+				// sendToOS still resolves. A result of 1 next to "opts" counts as stored.
+				if ( !reply || typeof reply !== "object" || ( typeof reply.result === "number" && reply.result !== 1 ) || !reply.opts ) {
 					OSApp.Errors.showError( reply && reply.result === 2 ?
 						OSApp.Language._( "Check device password and try again." ) :
 						OSApp.Language._( "Please check input and try again." ) );
