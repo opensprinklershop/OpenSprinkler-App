@@ -338,9 +338,11 @@ OSApp.MainFunctions.startId = function() {
 	return OSApp.MainFunctions.startHash().substring( 1 );
 };
 
-// Main functions exist on the OpenSprinkler Pro (ESP32-C5) and the OSPi only.
-// The ESP8266 firmware has none of the irrigation extensions, and there the
-// app stays as it was: station list as start page, no setup, no overview.
+// Main functions are for the OpenSprinkler Pro (ESP32-C5) and the OSPi: only
+// the ESP8266 is excluded (ESP32 feature flag missing, hardware version below
+// 40), other or unknown hardware is allowed. The ESP8266 firmware has none of
+// the irrigation extensions, and there the app stays as it was: station list
+// as start page, no setup, no overview.
 OSApp.MainFunctions.platformAllowed = function() {
 	var esp32 = !!( OSApp.Analog && OSApp.Analog.isESP32 && OSApp.Analog.isESP32() );
 
@@ -952,7 +954,7 @@ OSApp.MainFunctions.question = function( id, on ) {
 			title: _( "Enable the programs again?" ),
 			text: _( "Programs disabled when the zones and programs were deselected: %s." )
 				.replace( "%s", OSApp.MainFunctions.restorable( state.programsOff, OSApp.MainFunctions.programs() ).map( function( p ) {
-					return p.n || ( _( "Program" ) + " " + ( p.i + 1 ) );
+					return p.n ? OSApp.Utils.htmlEscape( p.n ) : _( "Program" ) + " " + ( p.i + 1 );
 				} ).join( ", " ) ),
 			buttons: [
 				{ value: "do", text: _( "Enable programs" ), cls: "ui-btn-b" },

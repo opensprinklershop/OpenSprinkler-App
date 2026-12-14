@@ -405,6 +405,10 @@ OSApp.IrrigationExt.openPage = function( opt ) {
 			icon: "refresh",
 			text: screen.width >= 500 ? OSApp.Language._( "Refresh" ) : "",
 			on: function() {
+
+				// Without it a refresh with unchanged values looks like a dead button;
+				// every refresh function hides the loader again
+				$.mobile.loading( "show" );
 				opt.refresh( page, true );
 			}
 		}
