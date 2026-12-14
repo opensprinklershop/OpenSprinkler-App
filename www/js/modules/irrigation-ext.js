@@ -1197,8 +1197,10 @@ OSApp.IrrigationExt.cgStateHtml = function( data ) {
 		html = "",
 		i, zone, valid;
 
+	// Switched on and off only under main functions (#mainfunctions)
 	if ( !data.en ) {
-		html += OSApp.IrrigationExt.notice( _( "Crop steering is switched off. No shots are given." ) );
+		html += OSApp.IrrigationExt.notice( _( "Crop steering is switched off. No shots are given. Switch it on under main functions." ) +
+			" <a href='#' class='irx-cg-functions'>" + _( "Set up main functions" ) + "</a>" );
 	}
 
 	for ( i = 0; i < zones.length; i++ ) {
@@ -1242,11 +1244,12 @@ OSApp.IrrigationExt.cgStateHtml = function( data ) {
 	return html;
 };
 
-OSApp.IrrigationExt.cgSettingsHtml = function( data ) {
+OSApp.IrrigationExt.cgSettingsHtml = function() {
 	var _ = OSApp.Language._;
 
+	// No switch here: crop steering is switched on and off under main functions,
+	// saving a zone keeps the state the controller reports (cgConfig copies en)
 	return "<div class='irx-card'>" +
-		"<label for='irx-cg-en'><input type='checkbox' data-mini='true' id='irx-cg-en'" + ( data.en ? " checked='checked'" : "" ) + ">" + _( "Enable crop steering" ) + "</label>" +
 		"<p class='irx-hint'>" + _( "Irrigation by substrate water content in phases: saturation shots from P1, maintenance shots until the end of the window, dryback outside of it. Shots appear in the log as program 253." ) + "</p>" +
 		"</div>";
 };
@@ -1258,7 +1261,7 @@ OSApp.IrrigationExt.cgRender = function( page, data, withSettings ) {
 
 	if ( withSettings || !body.find( ".irx-state" ).length ) {
 		body.html( "<div class='irx-settings'></div><div class='irx-state'></div>" );
-		body.find( ".irx-settings" ).html( OSApp.IrrigationExt.cgSettingsHtml( data ) );
+		body.find( ".irx-settings" ).html( OSApp.IrrigationExt.cgSettingsHtml() );
 	}
 	body.find( ".irx-state" ).html( OSApp.IrrigationExt.cgStateHtml( data ) );
 	body.enhanceWithin();
@@ -1314,12 +1317,6 @@ OSApp.IrrigationExt.displayCropSteering = function() {
 	page.on( "click", ".irx-cg-functions", function() {
 		OSApp.UIDom.changePage( "#mainfunctions" );
 		return false;
-	} );
-
-	page.on( "change", "#irx-cg-en", function() {
-		var config = OSApp.IrrigationExt.cgConfig( page.data( "irx" ) );
-		config.en = $( this ).is( ":checked" ) ? 1 : 0;
-		OSApp.IrrigationExt.cgSave( page, config );
 	} );
 
 	$.mobile.loading( "show" );

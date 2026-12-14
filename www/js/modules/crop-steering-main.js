@@ -898,7 +898,7 @@ OSApp.CropSteeringMain.render = function( page ) {
 		return;
 	}
 	if ( !data.en ) {
-		body.html( main.emptyHtml( _( "Crop steering is switched off. Switch it on in the setup and add a table with a substrate moisture sensor." ) ) );
+		body.html( main.emptyHtml( _( "Crop steering is switched off. Switch it on under main functions and add a table with a substrate moisture sensor." ) ) );
 		return;
 	}
 	if ( !zones.length ) {
