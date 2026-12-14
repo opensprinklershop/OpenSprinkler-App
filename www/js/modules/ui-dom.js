@@ -252,6 +252,14 @@ OSApp.UIDom.launchApp = function() {
 			withCharts( function() { OSApp.Sensors.displayLogs(); } );
 		} else if ( hash === "#statistics" ) {
 			OSApp.Statistics.displayPage();
+		} else if ( hash === "#waterbalance" && OSApp.IrrigationExt.isSupported() ) {
+			OSApp.IrrigationExt.displayWaterBalance();
+		} else if ( hash === "#leakdetection" && OSApp.IrrigationExt.isSupported() ) {
+			OSApp.IrrigationExt.displayLeakDetection();
+		} else if ( hash === "#cropsteering" && OSApp.IrrigationExt.isSupported() ) {
+			OSApp.IrrigationExt.displayCropSteering();
+		} else if ( hash === "#wateruse" && OSApp.IrrigationExt.isSupported() ) {
+			OSApp.IrrigationExt.displayWaterUse();
 		} else if ( hash === "#preview" ) {
 			OSApp.Programs.displayPagePreviewPrograms();
 		} else if ( hash === "#logs" ) {
@@ -438,6 +446,7 @@ OSApp.UIDom.showHomeMenu = ( function() {
 				"<li><a href='#preview' class='squeeze'>" + OSApp.Language._( "Preview Programs" ) + "</a></li>" +
 				"<li><a href='#logs'>" + OSApp.Language._( "View Logs" ) + "</a></li>" +
 				( OSApp.Supported.sensors() ? "<li><a href='#sensor-logs'>" + OSApp.Language._( "Sensor Logs" ) + "</a></li>" : "" ) +
+				( OSApp.IrrigationExt.isSupported() ? "<li><a href='#wateruse' class='squeeze'>" + OSApp.Language._( "Water Use per Station" ) + "</a></li>" : "" ) +
 				"<li data-role='list-divider'>" + OSApp.Language._( "Programs and Settings" ) + "</li>" +
 				"<li><a href='#raindelay'>" + OSApp.Language._( "Change Rain Delay" ) + "</a></li>" +
 				( OSApp.Supported.pausing() ?
@@ -825,6 +834,11 @@ OSApp.UIDom.bindPanel = function() {
 		return false;
 	} );
 
+	panel.find( ".irrig-ext-menu a" ).on( "click", function() {
+		OSApp.UIDom.changePage( $( this ).attr( "href" ) );
+		return false;
+	} );
+
 	panel.find( "a[href='#ai-assistant']" ).on( "click", function() {
 		if ( OSApp.AIAssistant && OSApp.AIAssistant.isEnabled && !OSApp.AIAssistant.isEnabled() ) {
 			return false;
@@ -1021,6 +1035,10 @@ OSApp.UIDom.bindPanel = function() {
 				} else {
 					panel.find( ".js-console-menu" ).addClass( "hidden" );
 				}
+
+				// Water balance, leak detection, crop steering and water use: only when
+				// the controller answers the /wb probe (firmware 2.4.0(231)+ on ESP32/OSPi)
+				OSApp.IrrigationExt.updateMenu( panel, listview );
 
 				// Update ESP32 Mode and sub-menu visibility
 				if ( OSApp.ESP32Mode && typeof OSApp.ESP32Mode.isESP32Supported === "function" && OSApp.ESP32Mode.isESP32Supported() ) {

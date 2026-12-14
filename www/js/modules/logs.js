@@ -81,7 +81,10 @@ OSApp.Logs.displayPage = function() {
 			$.each( data, function() {
 				var station = this[ 1 ],
 					duration = parseInt( this[ 2 ] ),
-					flowRate = ( typeof this[ 4 ] !== "undefined" ) ? OSApp.Utils.flowRateToVolume( parseFloat( this[ 4 ] ) ) : null;
+					flowRate = ( typeof this[ 4 ] !== "undefined" ) ? OSApp.Utils.flowRateToVolume( parseFloat( this[ 4 ] ) ) : null,
+
+					// Firmware 2.4.0(231)+ adds the metered volume of the run as a 6th field
+					volume = ( typeof this[ 5 ] !== "undefined" && !isNaN( parseFloat( this[ 5 ] ) ) ) ? parseFloat( this[ 5 ] ) : null;
 
 				// Adjust for negative watering time firmware bug
 				if ( duration < 0 ) {
@@ -118,14 +121,14 @@ OSApp.Logs.displayPage = function() {
 				if ( type === "table" ) {
 					switch ( grouping ) {
 						case "station":
-							var stationItem = [ utc, OSApp.Dates.dhms2str( OSApp.Dates.sec2dhms( duration ) ), station, new Date( utc.getTime() + ( duration * 1000 ) ), flowRate ];
+							var stationItem = [ utc, OSApp.Dates.dhms2str( OSApp.Dates.sec2dhms( duration ) ), station, new Date( utc.getTime() + ( duration * 1000 ) ), flowRate, volume ];
 							sortedData[ station ].push( stationItem );
 							break;
 						case "day":
 							var day = Math.floor( date.getTime() / 1000 / 60 / 60 / 24 ),
-								item = [ utc, OSApp.Dates.dhms2str( OSApp.Dates.sec2dhms( duration ) ), station, new Date( utc.getTime() + ( duration * 1000 ) ), flowRate ];
+								item = [ utc, OSApp.Dates.dhms2str( OSApp.Dates.sec2dhms( duration ) ), station, new Date( utc.getTime() + ( duration * 1000 ) ), flowRate, volume ];
 
-							// Item structure: [startDate, runtime, station, endDate, flowRate]
+							// Item structure: [startDate, runtime, station, endDate, flowRate, volume]
 
 							if ( typeof sortedData[ day ] !== "object" ) {
 								sortedData[ day ] = [ item ];
@@ -592,10 +595,17 @@ OSApp.Logs.displayPage = function() {
 						var precision = OSApp.Utils.getFlowPrecision();
 						var flowDisplay = ( typeof fRate === "number" ) ? fRate.toFixed( precision ) + " L/min" : "";
 
-						// Volume of this run: logged average flow rate (L/min) times the run time
+						// Volume of this run: the metered volume when the firmware logged it
+						// (6th field), otherwise an estimate from the logged average flow
+						// rate (L/min) times the run time, marked with "≈"
 						var runMinutes = ( sortedData[ group ][ k ][ 3 ] - sortedData[ group ][ k ][ 0 ] ) / 60000;
-						var volumeDisplay = ( typeof fRate === "number" && runMinutes > 0 ) ?
-							OSApp.Utils.formatNumber( fRate * runMinutes, { maximumFractionDigits: 1 } ) + " L" : "";
+						var meteredVolume = sortedData[ group ][ k ][ 5 ];
+						var volumeDisplay = "";
+						if ( typeof meteredVolume === "number" ) {
+							volumeDisplay = OSApp.Utils.formatNumber( meteredVolume, { maximumFractionDigits: precision } ) + " L";
+						} else if ( typeof fRate === "number" && runMinutes > 0 ) {
+							volumeDisplay = "≈ " + OSApp.Utils.formatNumber( fRate * runMinutes, { maximumFractionDigits: 1 } ) + " L";
+						}
 
 						groupArray[ i ] += "<tr>" +
 							"<td>" + stationName + "</td>" + // Station name
