@@ -159,3 +159,24 @@ if [ -f "$SCRIPT_DIR_IONOS/deploy-ionos.inc" ]; then
 		ionos_mirror_osui "$DEPLOY_SRC/"
 	fi
 fi
+
+# === Preload-Header der Release-Snapshots (nginx auf dem io-VPS) ===
+# Laedt die Skripte der Snapshots parallel, ohne deren signierte index.html zu
+# aendern. Bei einem Konfigurationsfehler bleibt die bisherige Datei aktiv.
+if [ "${DEPLOY_IONOS:-1}" != "0" ] && [ "${IONOS_KEYAUTH_OK:-0}" = "1" ]; then
+	echo "=== Preload-Header aktualisieren ==="
+	PRELOAD_CONF="$(mktemp)"
+	if node "$SCRIPT_DIR_IONOS/scripts/gen-preload-conf.js" "$DST_DIR" >"$PRELOAD_CONF" 2>/dev/null &&
+		$IONOS_RSYNC_SSH "$IONOS_OSUI_USER@$IONOS_OSUI_HOST" '
+			C=/etc/nginx/conf.d/osui-preload.conf
+			cat >/tmp/osui-preload.new && [ -s /tmp/osui-preload.new ] || exit 1
+			[ -f "$C" ] || { echo "  $C fehlt, vhost nicht eingerichtet"; exit 1; }
+			cmp -s /tmp/osui-preload.new "$C" && { echo "  unveraendert"; exit 0; }
+			cp -a "$C" /root/osui-preload.old && cat /tmp/osui-preload.new >"$C"
+			if nginx -t 2>/dev/null; then systemctl reload nginx && echo "  aktiv"; else
+				cat /root/osui-preload.old >"$C"; echo "  nginx -t fehlgeschlagen, alter Stand bleibt"; exit 1
+			fi' <"$PRELOAD_CONF"; then :; else
+		echo "  WARN: Preload-Header nicht aktualisiert (UI laeuft, laedt nur langsamer)." >&2
+	fi
+	rm -f "$PRELOAD_CONF"
+fi
