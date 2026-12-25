@@ -150,10 +150,14 @@ OSApp.MainFunctions.directPossible = function( selection ) {
 };
 
 // The option "start directly" of a saved record ("dir" in the store, "d" in the
-// local copy). As long as no selection is saved it is on; a selection saved
-// before the option existed keeps its overview.
+// local copy). As long as no selection is saved it is on. For a selection saved
+// before the option existed it is on when it holds just the two functions of the
+// station page; with further functions the overview stays.
 OSApp.MainFunctions.directOf = function( flag, stored ) {
-	return typeof flag === "undefined" || flag === null ? !Array.isArray( stored ) : !!flag;
+	if ( typeof flag !== "undefined" && flag !== null ) {
+		return !!flag;
+	}
+	return !Array.isArray( stored ) || ( stored.length === 2 && OSApp.MainFunctions.directPossible( stored ) );
 };
 
 // Start page for a selection: one function opens its own page (the classic
