@@ -383,7 +383,9 @@ OSApp.UIDom.launchApp = function() {
 					if ( statusRefreshPending && ( Date.now() - statusRefreshStartedAt ) > 20000 ) {
 						statusRefreshPending = false;
 					}
-					if ( statusRefreshPending ) { return; }
+					// Nobody looks at a page in a background tab; every forgotten tab
+					// kept the controller busy with these requests
+					if ( statusRefreshPending || document.hidden ) { return; }
 					statusRefreshPending = true;
 					statusRefreshStartedAt = Date.now();
 					OSApp.Status.refreshStatus( settleStatusRefresh, settleStatusRefresh );

@@ -29,7 +29,9 @@ OSApp.DeviceConfig.isSupported = function() {
 
 // Load the whole store from the device. Resolves with the config object.
 OSApp.DeviceConfig.load = function() {
-	return OSApp.Firmware.sendToOS( "/ap?pw=", "json" ).then( function( data ) {
+
+	// Same call as in OSApp.MainFunctions.load(), so that one request serves both
+	return OSApp.IrrigationExt.request( "ap", {}, { rawResult: true } ).then( function( data ) {
 		OSApp.DeviceConfig._cache = ( data && typeof data === "object" && !Array.isArray( data ) ) ? data : {};
 		return OSApp.DeviceConfig._cache;
 	}, function() {

@@ -26,21 +26,21 @@ describe("Main Functions Selection", function () {
 	});
 
 	it("suggest() should start from the state of the controller", function () {
-		assert.deepEqual(mf.suggest({ supported: all, csOn: false, csZones: 0, wbOn: false }), ["classic"]);
-		assert.deepEqual(mf.suggest({ supported: all, csOn: true, csZones: 3, wbOn: false }), ["classic", "cs"]);
-		assert.deepEqual(mf.suggest({ supported: all, csOn: true, csZones: 1, wbOn: true }), ["classic", "cs", "wb"]);
-		assert.deepEqual(mf.suggest({ supported: all, csOn: false, csZones: 2, wbOn: true }), ["classic", "wb"]);
+		assert.deepEqual(mf.suggest({ supported: all, csOn: false, csZones: 0, wbOn: false }), ["classic", "sensors"]);
+		assert.deepEqual(mf.suggest({ supported: all, csOn: true, csZones: 3, wbOn: false }), ["classic", "sensors", "cs"]);
+		assert.deepEqual(mf.suggest({ supported: all, csOn: true, csZones: 1, wbOn: true }), ["classic", "sensors", "cs", "wb"]);
+		assert.deepEqual(mf.suggest({ supported: all, csOn: false, csZones: 2, wbOn: true }), ["classic", "sensors", "wb"]);
 	});
 
 	it("suggest() should not offer crop steering without tables, nor what the controller lacks", function () {
-		assert.deepEqual(mf.suggest({ supported: all, csOn: true, csZones: 0, wbOn: false }), ["classic"]);
+		assert.deepEqual(mf.suggest({ supported: all, csOn: true, csZones: 0, wbOn: false }), ["classic", "sensors"]);
 		assert.deepEqual(mf.suggest({ supported: plain, csOn: true, csZones: 2, wbOn: true }), ["classic"]);
 	});
 
 	it("suggest() should put crop steering first when it was the start page before", function () {
-		assert.deepEqual(mf.suggest({ supported: all, csOn: true, csZones: 2, wbOn: false, legacyCsStart: true }), ["cs", "classic"]);
-		assert.deepEqual(mf.suggest({ supported: all, csOn: true, csZones: 0, wbOn: false, legacyCsStart: true }), ["cs", "classic"]);
-		assert.deepEqual(mf.suggest({ supported: all, csOn: false, csZones: 2, wbOn: false, legacyCsStart: true }), ["classic"]);
+		assert.deepEqual(mf.suggest({ supported: all, csOn: true, csZones: 2, wbOn: false, legacyCsStart: true }), ["cs", "classic", "sensors"]);
+		assert.deepEqual(mf.suggest({ supported: all, csOn: true, csZones: 0, wbOn: false, legacyCsStart: true }), ["cs", "classic", "sensors"]);
+		assert.deepEqual(mf.suggest({ supported: all, csOn: false, csZones: 2, wbOn: false, legacyCsStart: true }), ["classic", "sensors"]);
 	});
 
 	it("effective() should prefer the saved selection and never be empty", function () {
@@ -63,6 +63,115 @@ describe("Main Functions Selection", function () {
 		assert.equal(mf.startHashFor(["sensors"]), "#analogsensorconfig");
 		assert.equal(mf.startHashFor(["classic", "cs"]), "#overview");
 		assert.equal(mf.startHashFor(["cs", "wb", "sensors"]), "#overview");
+	});
+
+	it("startHashFor() should skip the overview for zones and sensors with the direct start", function () {
+		assert.equal(mf.startHashFor(["classic", "sensors"], true), "#sprinklers");
+		assert.equal(mf.startHashFor(["sensors", "classic", "wb"], true), "#sprinklers");
+		assert.equal(mf.startHashFor(["classic", "sensors"], false), "#overview");
+		assert.equal(mf.startHashFor(["classic", "cs"], true), "#overview", "the station page shows no crop steering");
+		assert.equal(mf.startHashFor(["sensors"], true), "#analogsensorconfig");
+	});
+
+	it("directOf() should be on without a saved selection and off for one saved before the option", function () {
+		assert.isTrue(mf.directOf(undefined, null));
+		assert.isFalse(mf.directOf(undefined, ["classic", "sensors"]));
+		assert.isTrue(mf.directOf(1, ["classic", "sensors"]));
+		assert.isFalse(mf.directOf(0, null));
+	});
+
+	it("menuVisibility() should keep the overview for functions the station page does not show", function () {
+		var menu = mf.menuVisibility(null, ["classic", "sensors"], all, true);
+
+		assert.isFalse(menu.overview);
+		assert.isFalse(menu.stations, "the station list is the start page");
+		assert.isTrue(mf.menuVisibility(null, ["classic", "sensors", "wb"], all, true).overview);
+		assert.isTrue(mf.menuVisibility(null, ["classic", "sensors"], all, false).overview);
+	});
+
+	describe("load() and the saved record", function () {
+		var saved = {}, ap, written;
+
+		beforeEach(function () {
+			saved.request = OSApp.IrrigationExt.request;
+			saved.controller = OSApp.currentSession.controller;
+			saved.supported = OSApp.DeviceConfig.isSupported;
+			saved.avail = OSApp.Analog.checkAnalogSensorAvail;
+			saved.cache = OSApp.Storage.getItemSync(mf.CACHE_KEY);
+			saved.state = $.extend({}, mf._state);
+			OSApp.Storage.removeItemSync(mf.CACHE_KEY);
+			mf._state.key = null;
+			mf._state.loaded = false;
+			mf._state.loading = null;
+			written = null;
+			OSApp.currentSession.controller = { options: { fwv: 240, fwm: 232, hwv: 64, feature: "ASB,ESP32" }, settings: { mac: "AA:BB:CC:00:11:22" }, programs: { pd: [] }, stations: { snames: [] }, status: [0] };
+			OSApp.DeviceConfig.isSupported = function () { return true; };
+			OSApp.Analog.checkAnalogSensorAvail = function () { return true; };
+			OSApp.IrrigationExt.request = function (endpoint, params) {
+				if (endpoint === "au") {
+					written = JSON.parse(params.json).mf;
+					return $.Deferred().resolve({ result: 1 }).promise();
+				}
+				return $.Deferred().resolve(endpoint === "ap" ? ap : { en: 0, zones: [{ sid: 0, str: 0 }] }).promise();
+			};
+		});
+
+		afterEach(function () {
+			OSApp.IrrigationExt.request = saved.request;
+			OSApp.currentSession.controller = saved.controller;
+			OSApp.DeviceConfig.isSupported = saved.supported;
+			OSApp.Analog.checkAnalogSensorAvail = saved.avail;
+			OSApp.Storage.removeItemSync(mf.CACHE_KEY);
+			if (saved.cache) {
+				OSApp.Storage.setItemSync(mf.CACHE_KEY, saved.cache);
+			}
+			$.extend(mf._state, saved.state);
+		});
+
+		it("should start with zones, programs and sensors after an upgrade", function (done) {
+			ap = {};
+			mf.load(true).then(function () {
+				assert.isNull(mf.storedSelection());
+				assert.deepEqual(mf.selection(), ["classic", "sensors"]);
+				assert.isTrue(mf.direct());
+				assert.equal(mf.startHash(), "#sprinklers");
+				done();
+			});
+		});
+
+		it("should do so with the local copy an older app left behind", function () {
+			var map = {};
+
+			map["AA:BB:CC:00:11:22"] = { s: null, e: ["classic"], l: 0 };
+			OSApp.Storage.setItemSync(mf.CACHE_KEY, JSON.stringify(map));
+			assert.isTrue(mf.direct());
+			assert.equal(mf.startHash(), "#sprinklers");
+		});
+
+		it("should leave a selection saved before the option on the overview", function (done) {
+			ap = { mf: { v: 1, sel: ["classic", "sensors"], po: [] } };
+			mf.load(true).then(function () {
+				assert.isFalse(mf.direct());
+				assert.equal(mf.startHash(), "#overview");
+				done();
+			});
+		});
+
+		it("should save the option with the selection", function (done) {
+			ap = {};
+			mf.load(true).then(function () {
+				return mf.store(["classic", "sensors"], true);
+			}).then(function () {
+				assert.equal(written.dir, 1);
+				assert.equal(mf.cached().d, 1);
+				assert.equal(mf.startHash(), "#sprinklers");
+				return mf.store(["classic", "sensors"], false);
+			}).then(function () {
+				assert.equal(written.dir, 0);
+				assert.equal(mf.startHash(), "#overview");
+				done();
+			});
+		});
 	});
 
 	it("menuVisibility() should hide nothing as long as no selection is saved", function () {
@@ -204,5 +313,57 @@ describe("Start Page Sections", function () {
 		assert.deepEqual(sp.runningStations([0, 1, 1, 1], ps, [4, 0]), [{ sid: 1, pid: 3, remaining: 120 }, { sid: 2, pid: 254, remaining: 45 }]);
 		assert.deepEqual(sp.runningStations([0, 0], ps, []), []);
 		assert.deepEqual(sp.runningStations(undefined, undefined, undefined), []);
+	});
+});
+
+describe("Shared Reads", function () {
+	var fw = OSApp.Firmware, saved, sent;
+
+	beforeEach(function () {
+		saved = fw.request;
+		sent = [];
+		fw._sharedReads = {};
+		fw.request = function (dest) {
+			var d = $.Deferred();
+			sent.push({ dest: dest, d: d });
+			return d.promise();
+		};
+	});
+
+	afterEach(function () {
+		fw.request = saved;
+		fw._sharedReads = {};
+	});
+
+	it("sendToOS() should send a plain read once while it is under way", function () {
+		var a = fw.sendToOS("/wb?pw=", "text"), b = fw.sendToOS("/wb?pw=", "text");
+
+		assert.strictEqual(a, b);
+		assert.equal(sent.length, 1);
+		fw.sendToOS("/wb?pw=", "json");
+		assert.equal(sent.length, 2, "another reply type is another request");
+		fw.sendToOS("/ja?pw=", "json");
+		fw.sendToOS("/ja?pw=", "json");
+		assert.equal(sent.length, 4, "only the listed reads are shared");
+	});
+
+	it("sendToOS() should read again after the reply and after a change", function (done) {
+		fw.sendToOS("/wb?pw=", "text");
+		fw.sendToOS("/wb?pw=&json=%7B%7D", "text");
+		fw.sendToOS("/wb?pw=", "text");
+		assert.equal(sent.length, 3, "a read behind a change is sent");
+		sent[2].d.resolve({});
+		setTimeout(function () {
+			fw.sendToOS("/wb?pw=", "text");
+			assert.equal(sent.length, 4);
+			done();
+		}, 20);
+	});
+
+	it("isCompleteController() should tell a full /ja reply from an error", function () {
+		assert.isFalse(OSApp.Sites.isCompleteController({ result: 2 }));
+		assert.isFalse(OSApp.Sites.isCompleteController(undefined));
+		assert.isFalse(OSApp.Sites.isCompleteController("{broken"));
+		assert.isTrue(OSApp.Sites.isCompleteController({ settings: {}, programs: { pd: [] }, options: { fwv: 220 }, stations: { snames: [] }, status: { sn: [0] } }));
 	});
 });

@@ -166,11 +166,54 @@ OSApp.Firmware.isSensorApiRequest = function( dest ) {
 	return /\/(?:jsn|csn|dsn|jsd|jsl|dsl|jpa)(?:\?|$)/.test( dest );
 };
 
-// Wrapper function to communicate with OpenSprinkler
+// Plain reads that several modules ask for at the same moment (feature probes,
+// menu, start page, dashboard). One reply serves all of them.
+OSApp.Firmware.SHARED_READS = /^\/(?:ap|wb|cg|sl|se|ml)\?pw=$/;
+OSApp.Firmware._sharedReads = {};
+
+// Wrapper function to communicate with OpenSprinkler. A plain read that is
+// already under way is not sent a second time; any request that carries
+// parameters may change what the reads return, so later reads are sent anew.
+OSApp.Firmware.sendToOS = function( dest, type, options ) {
+	var firmware = OSApp.Firmware,
+		session = OSApp.currentSession,
+		signal = options && typeof options === "object" && options.signal,
+		key, request, forget;
+
+	if ( !firmware.SHARED_READS.test( dest ) || signal ) {
+		if ( /&/.test( dest ) && !/^\/ir\?/.test( dest ) ) {
+			firmware._sharedReads = {};
+		}
+		if ( /^\/cs\?/.test( dest ) ) {
+			OSApp.Sites._specialAt = 0;
+		}
+		return firmware.request( dest, type, options );
+	}
+
+	key = [ session.ip, session.token, session.pass, dest, type || "text", !!( options && options.rawResult ) ].join( "|" );
+	if ( firmware._sharedReads[ key ] ) {
+		return firmware._sharedReads[ key ];
+	}
+	request = firmware.request( dest, type, options );
+	firmware._sharedReads[ key ] = request;
+	forget = function() {
+		if ( firmware._sharedReads[ key ] === request ) {
+			delete firmware._sharedReads[ key ];
+		}
+	};
+	if ( request && typeof request.then === "function" ) {
+		request.then( forget, forget );
+	} else {
+		forget();
+	}
+	return request;
+};
+
+// Send one request.
 // options: number (request timeout in ms) or { timeout: ms, signal: AbortSignal,
 // rawResult: true (hand an error reply {"result":n} on as it is, without a
 // message), noRetry: true (send the request only once) }
-OSApp.Firmware.sendToOS = function( dest, type, options ) {
+OSApp.Firmware.request = function( dest, type, options ) {
 
 	// Inject password into the request
 	dest = dest.replace( /([?&])pw=/, "$1pw=" + encodeURIComponent( OSApp.currentSession.pass ) );

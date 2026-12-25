@@ -2,6 +2,14 @@
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+- **Hauptfunktionen: „Ohne Zusammenfassung starten“** (Seite „Hauptfunktionen“, sichtbar bei gewählten „Zonen und Programme“ und „Sensoren und Monitoring“): Die App öffnet direkt die Stationsseite mit Zonen, Programmen, Sensoren und Monitoren statt der Übersicht. Ohne gespeicherte Auswahl, also auch nach einem Upgrade von einer Firmware ohne Hauptfunktionen, sind beide Funktionen samt dieser Option voreingestellt. Eine früher gespeicherte Auswahl bleibt unverändert. Sind zusätzlich Crop Steering oder Wasserbilanz aktiv, bleibt die Übersicht über das Menü erreichbar (`js/modules/functions-setup.js`, Gerätespeicher `mf.dir`).
+
+### Geändert
+- **Schnellerer Verbindungsaufbau**: Beim Verbinden ersetzt eine `/ja`-Abfrage die bisherigen sechs Einzelabfragen (Rückfall auf diese bei alter Firmware, falschem Passwort oder beschädigter Antwort); `/jsd` hält den Start nicht mehr auf; gleichzeitige gleiche Leseabfragen (`/ap`, `/wb`, `/cg`, `/sl`, `/se`, `/ml`) werden nur einmal gesendet; `/je` wird nur noch nach Änderungen und einmal je Minute statt alle 4 s gelesen (`js/modules/sites.js`, `firmware.js`, `device-config.js`).
+- **Keine Statusabfragen mehr aus Hintergrund-Tabs**: Vergessene Browser-Tabs haben das Gerät dauerhaft beschäftigt (`js/modules/ui-dom.js`, `dashboard.js`).
+- **Gerätegehostete Seite lädt parallel** (`js/home.js`): Bibliotheken, Module, `index.html` und jQuery Mobile werden gleichzeitig statt nacheinander geholt; ab Firmware 2.4.0(232) entfällt die `/jo`-Abfrage zur Versionsbestimmung.
+
 ### Behoben
 - Sensor-Editor: Beim Typ „Onboard digital input SN1/SN2“ (56) fehlte das Feld „ID“, mit dem der Eingang gewählt wird (0 = SN1, 1 = SN2). Ein zweiter Sensor dieses Typs blieb dadurch immer auf SN1 (Ticket BWN-Z6L-1LW5).
 

@@ -57,6 +57,7 @@ OSApp.MainFunctions._state = {
 	loading: null,
 	stored: null,		// saved selection, null when nothing is saved
 	effective: [ "classic" ],
+	direct: true,		// start with the station page (zones, programs and sensors) instead of the overview
 	local: false,		// true: the controller has no store, the selection lives in this app
 	storeFailed: false,	// true: the store did not answer this time
 	incomplete: false,	// true: a section did not answer, what the controller supports is not known
@@ -105,12 +106,17 @@ OSApp.MainFunctions.normalize = function( selection, supported ) {
 	return out;
 };
 
-// The selection that applies as long as nothing is saved. info:
+// The selection that applies as long as nothing is saved, for instance after an
+// upgrade from a firmware without main functions. info:
 // { supported, csOn, csZones, wbOn, legacyCsStart }
 OSApp.MainFunctions.suggest = function( info ) {
 	var supported = info.supported || {},
 		out = [ "classic" ];
 
+	// Sensors come with the station page, as they did before there were main functions
+	if ( supported.sensors ) {
+		out.push( "sensors" );
+	}
 	if ( supported.cs && info.csOn && ( info.csZones > 0 || info.legacyCsStart ) ) {
 
 		// The former "crop steering as start page" option puts it on top
@@ -137,12 +143,29 @@ OSApp.MainFunctions.effective = function( stored, suggestion, supported ) {
 	return out.length ? out : [ "classic" ];
 };
 
+// The station page shows the sensors below the zones and programs: with both
+// selected it can be the start page without the overview in front of it.
+OSApp.MainFunctions.directPossible = function( selection ) {
+	return Array.isArray( selection ) && selection.indexOf( "classic" ) !== -1 && selection.indexOf( "sensors" ) !== -1;
+};
+
+// The option "start directly" of a saved record ("dir" in the store, "d" in the
+// local copy). As long as no selection is saved it is on; a selection saved
+// before the option existed keeps its overview.
+OSApp.MainFunctions.directOf = function( flag, stored ) {
+	return typeof flag === "undefined" || flag === null ? !Array.isArray( stored ) : !!flag;
+};
+
 // Start page for a selection: one function opens its own page (the classic
-// one the station list as ever), several ones the overview.
-OSApp.MainFunctions.startHashFor = function( selection ) {
+// one the station list as ever), several ones the overview, unless the option
+// "start directly" leads to the station page.
+OSApp.MainFunctions.startHashFor = function( selection, direct ) {
 	var entry;
 
 	selection = OSApp.MainFunctions.normalize( selection );
+	if ( direct && OSApp.MainFunctions.directPossible( selection ) ) {
+		return "#sprinklers";
+	}
 	if ( selection.length > 1 ) {
 		return OSApp.MainFunctions.OVERVIEW_HASH;
 	}
@@ -151,17 +174,22 @@ OSApp.MainFunctions.startHashFor = function( selection ) {
 };
 
 // What the side menu shows. Without a saved selection nothing is hidden.
-OSApp.MainFunctions.menuVisibility = function( stored, effective, supported ) {
+OSApp.MainFunctions.menuVisibility = function( stored, effective, supported, direct ) {
 	var saved = Array.isArray( stored ),
 		has = function( id ) {
 			return !saved || stored.indexOf( id ) !== -1;
 		},
-		start = OSApp.MainFunctions.startHashFor( effective );
+		start = OSApp.MainFunctions.startHashFor( effective, direct );
 
 	supported = supported || {};
 	return {
 		setup: !!( supported.cs || supported.wb || supported.sensors ),
-		overview: start === OSApp.MainFunctions.OVERVIEW_HASH,
+
+		// Skipped as start page, the overview stays in the menu for the functions
+		// that the station page does not show
+		overview: start === OSApp.MainFunctions.OVERVIEW_HASH || ( start === "#sprinklers" && effective.some( function( id ) {
+			return id !== "classic" && id !== "sensors";
+		} ) ),
 		stations: has( "classic" ) && start !== "#sprinklers",
 		programs: has( "classic" ),
 		sensors: has( "sensors" ) || ( !!supported.cs && has( "cs" ) ),
@@ -257,7 +285,8 @@ OSApp.MainFunctions.readCache = function() {
 	return map && typeof map === "object" && !Array.isArray( map ) ? map : {};
 };
 
-// Local copy for this controller: { s: saved selection or null, e: effective, l: 1 when kept only here }
+// Local copy for this controller: { s: saved selection or null, e: effective,
+// d: 1 to start directly with the station page, l: 1 when kept only here }
 OSApp.MainFunctions.cached = function() {
 	var entry = OSApp.MainFunctions.readCache()[ OSApp.MainFunctions.controllerKey() ];
 
@@ -271,7 +300,7 @@ OSApp.MainFunctions.writeCache = function() {
 	var state = OSApp.MainFunctions._state,
 		map = OSApp.MainFunctions.readCache();
 
-	map[ state.key ] = { s: state.stored, e: state.effective, l: state.local ? 1 : 0, po: state.programsOff };
+	map[ state.key ] = { s: state.stored, e: state.effective, d: state.direct ? 1 : 0, l: state.local ? 1 : 0, po: state.programsOff };
 	try {
 		OSApp.Storage.setItemSync( OSApp.MainFunctions.CACHE_KEY, JSON.stringify( map ) );
 	} catch {
@@ -312,6 +341,17 @@ OSApp.MainFunctions.selection = function() {
 	return cached ? OSApp.MainFunctions.normalize( cached.e ) : [ "classic" ];
 };
 
+// Is the option "start directly" on?
+OSApp.MainFunctions.direct = function() {
+	var cached;
+
+	if ( OSApp.MainFunctions.isCurrent() ) {
+		return OSApp.MainFunctions._state.direct;
+	}
+	cached = OSApp.MainFunctions.cached();
+	return cached ? OSApp.MainFunctions.directOf( cached.d, cached.s ) : true;
+};
+
 OSApp.MainFunctions.isSelected = function( id ) {
 	return OSApp.MainFunctions.selection().indexOf( id ) !== -1;
 };
@@ -323,7 +363,7 @@ OSApp.MainFunctions.startHash = function() {
 	if ( !OSApp.currentSession || !OSApp.currentSession.controller || !OSApp.currentSession.controller.options ) {
 		return "#sprinklers";
 	}
-	hash = OSApp.MainFunctions.startHashFor( OSApp.MainFunctions.selection() );
+	hash = OSApp.MainFunctions.startHashFor( OSApp.MainFunctions.selection(), OSApp.MainFunctions.direct() );
 
 	// Pages the router builds only for a controller that has them
 	if ( ( hash === "#waterbalance" && !OSApp.IrrigationExt.isSupported() ) ||
@@ -395,7 +435,7 @@ OSApp.MainFunctions.load = function( force ) {
 			} );
 		},
 		finish = function( csMain ) {
-			var cached, stored, local = false, migrate = false, kept;
+			var cached, stored, direct, local = false, migrate = false, kept;
 
 			if ( mf.controllerKey() !== key ) {
 				defer.resolve( state );
@@ -416,10 +456,12 @@ OSApp.MainFunctions.load = function( force ) {
 			if ( got.ap && typeof got.ap === "object" ) {
 				stored = got.ap[ mf.CONFIG_KEY ] && Array.isArray( got.ap[ mf.CONFIG_KEY ].sel ) ? mf.normalize( got.ap[ mf.CONFIG_KEY ].sel ) : null;
 				state.programsOff = mf.programList( got.ap[ mf.CONFIG_KEY ] && got.ap[ mf.CONFIG_KEY ].po );
+				direct = got.ap[ mf.CONFIG_KEY ] ? got.ap[ mf.CONFIG_KEY ].dir : undefined;
 
 				// Kept in this app while the firmware had no store: hand it over now
 				if ( stored === null && cached && cached.l === 1 && Array.isArray( cached.s ) ) {
 					stored = mf.normalize( cached.s );
+					direct = cached.d;
 					migrate = true;
 				}
 				state.storeFailed = false;
@@ -427,12 +469,14 @@ OSApp.MainFunctions.load = function( force ) {
 				local = true;
 				stored = cached && cached.l === 1 && Array.isArray( cached.s ) ? mf.normalize( cached.s ) : null;
 				state.programsOff = mf.programList( cached && cached.po );
+				direct = cached ? cached.d : undefined;
 				state.storeFailed = false;
 			} else {
 
 				// No answer: go on with what is known
 				stored = cached && Array.isArray( cached.s ) ? mf.normalize( cached.s ) : null;
 				local = !!( cached && cached.l === 1 );
+				direct = cached ? cached.d : undefined;
 				state.storeFailed = true;
 			}
 
@@ -450,12 +494,16 @@ OSApp.MainFunctions.load = function( force ) {
 				wbOn: !!( got.wb && got.wb.en ),
 				legacyCsStart: mf.legacyCsStart()
 			} ), state.supported );
+
+			// Without a saved selection the option is on; only the former "crop
+			// steering as start page" still needs the overview
+			state.direct = Array.isArray( stored ) ? mf.directOf( direct, stored ) : state.effective[ 0 ] === "classic";
 			state.loaded = true;
 			state.loading = null;
 			mf.writeCache();
 
 			if ( migrate ) {
-				mf.writeStore( stored );
+				mf.writeStore( stored, state.direct );
 			}
 			mf.refreshMenu();
 			defer.resolve( state );
@@ -524,11 +572,11 @@ OSApp.MainFunctions.load = function( force ) {
 };
 
 // Write the selection into the store of the controller (merged into the other keys there)
-OSApp.MainFunctions.writeStore = function( selection ) {
+OSApp.MainFunctions.writeStore = function( selection, direct ) {
 	var mf = OSApp.MainFunctions,
 		partial = {};
 
-	partial[ mf.CONFIG_KEY ] = { v: mf.VERSION, sel: selection, po: mf._state.programsOff };
+	partial[ mf.CONFIG_KEY ] = { v: mf.VERSION, sel: selection, dir: direct ? 1 : 0, po: mf._state.programsOff };
 
 	return OSApp.IrrigationExt.request( "au", { json: JSON.stringify( partial ) }, { rawResult: true } ).then( function( reply ) {
 		var cache = OSApp.DeviceConfig ? OSApp.DeviceConfig.getCached() : null;
@@ -542,11 +590,12 @@ OSApp.MainFunctions.writeStore = function( selection ) {
 };
 
 // Save a selection: on the controller, or in this app when it has no store
-OSApp.MainFunctions.store = function( selection ) {
+OSApp.MainFunctions.store = function( selection, direct ) {
 	var mf = OSApp.MainFunctions,
 		state = mf._state,
 		done = function() {
 			state.stored = selection;
+			state.direct = !!direct;
 			state.effective = mf.effective( selection, selection, state.supported );
 			mf.writeCache();
 
@@ -563,7 +612,7 @@ OSApp.MainFunctions.store = function( selection ) {
 		done();
 		return $.Deferred().resolve().promise();
 	}
-	return mf.writeStore( selection ).then( done );
+	return mf.writeStore( selection, direct ).then( done );
 };
 
 // A stored list of switched off programs, cleaned: [ { i, n } ]
@@ -707,7 +756,7 @@ OSApp.MainFunctions.goStart = function( firstLoad ) {
 		mf.load();
 
 		// The water balance page as start page needs its feature probe first
-		if ( mf.startHashFor( mf.selection() ) === "#waterbalance" ) {
+		if ( mf.startHashFor( mf.selection(), mf.direct() ) === "#waterbalance" ) {
 			timer = setTimeout( home, mf.LOAD_TIMEOUT );
 			mf.whenProbed( home );
 		} else {
@@ -740,7 +789,7 @@ OSApp.MainFunctions.whenProbed = function( callback ) {
 // The feature probes show their entries first; this only takes away.
 OSApp.MainFunctions.applyMenu = function( panel ) {
 	var mf = OSApp.MainFunctions,
-		visible = mf.menuVisibility( mf.storedSelection(), mf.selection(), mf.supported() ),
+		visible = mf.menuVisibility( mf.storedSelection(), mf.selection(), mf.supported(), mf.direct() ),
 		toggle = function( items, show ) {
 			if ( show ) {
 				items.removeClass( "hidden" ).css( "display", "" );
@@ -764,7 +813,7 @@ OSApp.MainFunctions.applyMenu = function( panel ) {
 // The menu behind the footer button: programs and sensors only with their main functions
 OSApp.MainFunctions.applyHomeMenu = function( popup ) {
 	var mf = OSApp.MainFunctions,
-		visible = mf.menuVisibility( mf.storedSelection(), mf.selection(), mf.supported() ),
+		visible = mf.menuVisibility( mf.storedSelection(), mf.selection(), mf.supported(), mf.direct() ),
 		hide = function( hrefs ) {
 			hrefs.forEach( function( href ) {
 				popup.find( "a[href='" + href + "']" ).closest( "li, .ui-block-a" ).remove();
@@ -1031,6 +1080,7 @@ OSApp.MainFunctions.render = function( page ) {
 		state = mf._state,
 		order = page.data( "mfOrder" ),
 		checked = page.data( "mfChecked" ),
+		direct = !!page.data( "mfDirect" ),
 		movable = order.filter( function( id ) {
 			return !!state.supported[ id ];
 		} ),
@@ -1056,6 +1106,16 @@ OSApp.MainFunctions.render = function( page ) {
 		html += mf.cardHtml( id, !!checked[ id ] && !!state.supported[ id ], index, movable.length );
 	} );
 
+	if ( mf.directPossible( mf.pageSelection( page ) ) ) {
+		html += "<section class='csm-card mf-card mf-direct" + ( direct ? " mf-on" : "" ) + "'>" +
+			"<div class='mf-top'>" +
+				"<div class='mf-name'><h2>" + _( "Start without the overview" ) + "</h2><p class='csm-text'>" +
+					_( "The app opens the zones and programs with the sensors and monitors right away, without the summary in front." ) + "</p></div>" +
+				"<label class='mf-switch'><input type='checkbox' data-role='none' class='mf-direct-check'" + ( direct ? " checked='checked'" : "" ) +
+					" aria-label='" + _( "Start without the overview" ) + "'><span></span></label>" +
+			"</div></section>";
+	}
+
 	html += ( page.data( "mfHint" ) ? "<div class='csm-info mf-saved' role='status'>" + page.data( "mfHint" ) + "</div>" : "" ) +
 		"<a href='#' class='csm-btn csm-btn-main mf-save'>" + _( "Save" ) + "</a>" +
 		where +
@@ -1063,7 +1123,7 @@ OSApp.MainFunctions.render = function( page ) {
 
 	page.find( ".irx-body" ).html( html );
 
-	page.find( ".mf-card.mf-on .mf-pos-nr" ).each( function() {
+	page.find( ".mf-pos-nr" ).each( function() {
 		$( this ).text( ++position );
 	} );
 };
@@ -1152,7 +1212,7 @@ OSApp.MainFunctions.commit = function( page, selection, switches ) {
 	} );
 
 	chain.then( function() {
-		return mf.store( selection );
+		return mf.store( selection, !!page.data( "mfDirect" ) );
 	} ).then( function() {
 		$.mobile.loading( "hide" );
 		page.data( "mfOrder", mf.setupOrder( selection ) );
@@ -1173,6 +1233,12 @@ OSApp.MainFunctions.bindEvents = function( page ) {
 		var checked = page.data( "mfChecked" );
 
 		checked[ $( this ).closest( ".mf-card" ).data( "id" ) ] = $( this ).is( ":checked" );
+		page.data( "mfHint", "" );
+		mf.render( page );
+	} );
+
+	page.on( "change", ".mf-direct-check", function() {
+		page.data( "mfDirect", $( this ).is( ":checked" ) );
 		page.data( "mfHint", "" );
 		mf.render( page );
 	} );
@@ -1229,6 +1295,7 @@ OSApp.MainFunctions.displayPage = function() {
 			} );
 			page.data( "mfOrder", mf.setupOrder( state.effective ) );
 			page.data( "mfChecked", checked );
+			page.data( "mfDirect", state.direct );
 			page.data( "mfHint", "" );
 			mf.render( page );
 		};

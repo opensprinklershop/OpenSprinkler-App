@@ -1,4 +1,4 @@
-/*global $, ver, ipas, XDomainRequest, ActiveXObject, md5, OSApp */
+/*global $, ver, fwm, ipas, XDomainRequest, ActiveXObject, md5, OSApp */
 
 /* OpenSprinkler App
  * Copyright (C) 2015 - present, Samer Albahra. All rights reserved.
@@ -15,11 +15,12 @@
 
 /*
  * Loader for the controller-hosted page (http://<device>/): the firmware emits
- * `var ver=<fwv>, ipas=<ignore password>` and this script.
+ * `var ver=<fwv>, fwm=<build>, ipas=<ignore password>` and this script (fwm
+ * since 2.4.0(232)).
  *
  * Version aware since 2.4.0(229): only jQuery and the md5 helper come from the
  * root of the UI host. After the password is known the loader asks the device
- * for its exact version (/jo, same origin), picks the matching UI bundle from
+ * for its exact version (/jo, same origin) unless the page names it, picks the matching UI bundle from
  * versions.json and loads styles, modules, main.js and the page markup from
  * that bundle. A 2.4.0(227) controller therefore gets the 2.4.0.227 interface
  * instead of the newest one, whose endpoints it may not have.
@@ -31,7 +32,8 @@ window.currLocal = true;
 ( function( document ) {
 	var rootLocation = getRootLocation(),
 		assetLocation = rootLocation,
-		isReady = false;
+		isReady = false,
+		pages = null;
 
 	function getRootLocation() {
 		var mainScript = document.querySelector( "script[src$='home.js']" ).src,
@@ -90,19 +92,30 @@ window.currLocal = true;
 		head.appendChild( meta );
 	}
 
-	// Insert script into the DOM
-	function insertScript( src, callback ) {
+	// Insert script into the DOM. Ordered scripts load in parallel and run in the
+	// order they were inserted, the others run as soon as they are there.
+	function insertScript( src, callback, ordered ) {
 		// Create callback if one is not provided
 		callback = callback || function() {};
 
 		var a = document.createElement( "script" );
 		a.src = src;
+		a.async = !ordered;
 		// The controller page may be served without a charset; scripts from the UI
 		// host inherit the document encoding and non-ASCII literals ("…") were
 		// shown as mojibake. Declare UTF-8 on every inserted script.
 		a.charset = "utf-8";
 		a.addEventListener( "load", callback, false );
 		document.getElementsByTagName( "head" )[ 0 ].appendChild( a );
+	}
+
+	function preloadScript( src ) {
+		var link = document.createElement( "link" );
+
+		link.rel = "preload";
+		link.as = "script";
+		link.href = src;
+		document.getElementsByTagName( "head" )[ 0 ].appendChild( link );
 	}
 
 	// Change the viewport
@@ -167,15 +180,27 @@ window.currLocal = true;
 
 	// jQuery and the md5 helper are the only root assets; everything else comes
 	// from the bundle that matches the firmware.
-	insertScript( rootLocation + "vendor-js/jquery.js", function() {
-		insertScript( rootLocation + "js/hasher.js", function() {
-			if ( !document.createElementNS ||
-				!document.createElementNS( "http://www.w3.org/2000/svg", "svg" ).createSVGRect ) {
-				$( "html" ).addClass( "ui-nosvg" );
-			}
-			init();
+	insertScript( rootLocation + "vendor-js/jquery.js", null, true );
+	insertScript( rootLocation + "js/hasher.js", function() {
+		if ( !document.createElementNS ||
+			!document.createElementNS( "http://www.w3.org/2000/svg", "svg" ).createSVGRect ) {
+			$( "html" ).addClass( "ui-nosvg" );
+		}
+		init();
+	}, true );
+
+	// The list of UI bundles is needed in any case: ask for it right away
+	var catalogRequest = requestCatalog();
+
+	function requestCatalog() {
+		return new Promise( function( resolve ) {
+			setTimeout( function() { resolve( null ); }, connectTimeoutMs() );
+			fetch( rootLocation + "versions.json", { cache: "no-cache" } )
+				.then( function( response ) { return response.json(); } )
+				.then( function( c ) { resolve( c && c.versions ? c : null ); } )
+				.catch( function() { resolve( null ); } );
 		} );
-	} );
+	}
 
 	// Origin of the device API. Through an OTC relay the page is served under
 	// https://<relay>/forward/v1/<token>/ and the device lives below that
@@ -235,7 +260,7 @@ window.currLocal = true;
 		return catalog[ "default" ] || rel[ 0 ] || "dev";
 	}
 
-	// Ask the device for fwv/fwm (same origin, no CORS involved), then pick the
+	// Take fwv/fwm from the page or ask the device for them (same origin, no CORS involved), then pick the
 	// bundle. Any failure falls back to the catalog default, never to the root,
 	// which no longer carries an application.
 	function resolveBundle( pw, done ) {
@@ -254,9 +279,17 @@ window.currLocal = true;
 		// stored per origin; see OSApp.Sites.getConnectTimeout). The loader's
 		// fixed 8/10 s were too short on tunnelled or mobile links.
 		var connectTimeout = connectTimeoutMs();
-		$.ajax( { url: rootLocation + "versions.json", dataType: "json", cache: false, timeout: connectTimeout } )
-			.then( function( c ) { if ( c && c.versions ) { catalog = c; } } )
-			.always( step );
+		catalogRequest.then( function( c ) {
+			catalog = c;
+			step();
+		} );
+
+		// Since 2.4.0(232) the page itself carries the build number
+		if ( typeof fwm === "number" ) {
+			options = { fwv: ver, fwm: fwm };
+			step();
+			return;
+		}
 
 		$.ajax( { url: deviceBase() + "/jo?pw=" + encodeURIComponent( pw || "" ), dataType: "json", cache: false, timeout: connectTimeout } )
 			.then( function( jo ) { if ( jo && typeof jo.fwv !== "undefined" && typeof jo.tz !== "undefined" ) { options = jo; } } )
@@ -280,47 +313,57 @@ window.currLocal = true;
 				"</div>" );
 		};
 
-		// Insert libraries
-		insertScript( assetLocation + "vendor-js/libs.js", function() {
+		// Everything is requested at once; ordered scripts run in the order they
+		// are inserted: libraries, modules, main.js.
+		pages = $.ajax( {
+			url: assetLocation + "index.html",
+			crossDomain: true,
+			cache: true,
+			type: "GET"
+		} );
+		if ( assetLocation.indexOf( window.location.origin + "/" ) !== 0 ) {
 
-			// The charting libraries (vis-timeline for program preview/logs and
-			// apexcharts for analog/statistics) are loaded on demand by
-			// js/modules/lazy.js to keep ~1.1 MB off the critical render path.
+			// jQuery loads this one with a script tag only from another host
+			preloadScript( assetLocation + "vendor-js/jqm.js" );
+		}
 
-			// Insert datatables grid library
-			insertScript( assetLocation + "vendor-js/dataTables-2.1.8.min.js" );
+		// The charting libraries (vis-timeline for program preview/logs and
+		// apexcharts for analog/statistics) are loaded on demand by
+		// js/modules/lazy.js to keep ~1.1 MB off the critical render path.
+		insertScript( assetLocation + "vendor-js/libs.js", null, true );
 
-			fetch( assetLocation + "modules.json" )
-				.then( function( response ) { return response.json(); } )
-				.then( function( modules ) {
-					var loadedScripts = 0;
-					var totalScripts = modules.length;
+		// Datatables grid library
+		insertScript( assetLocation + "vendor-js/dataTables-2.1.8.min.js", null, true );
 
-					function scriptLoaded() {
+		fetch( assetLocation + "modules.json" )
+			.then( function( response ) { return response.json(); } )
+			.then( function( modules ) {
+				var loadedScripts = 0;
+
+				modules.forEach( function( script ) {
+					insertScript( assetLocation + "js/modules/" + script, function() {
 						loadedScripts++;
-						if ( loadedScripts === totalScripts ) {
-							// Once all scripts loaded, insert main.js
-							insertScript( assetLocation + "js/main.js", function() {
-								try {
-									OSApp.Storage.setItemSync( "testQuota", "true" );
-									OSApp.Storage.removeItemSync( "testQuota" );
-									startApp( body, fail );
-								} catch ( err ) {
-									if ( err.code === 22 ) {
-										document.body.innerHTML = "<div class='spinner'><div class='logo'></div>" +
-											"<span class='feedback'>Local storage is not enabled. You may be in private browsing mode.</span></div>";
-									}
-								}
-							} );
+					}, true );
+				} );
+
+				insertScript( assetLocation + "js/main.js", function() {
+					if ( loadedScripts !== modules.length ) {
+						fail();
+						return;
+					}
+					try {
+						OSApp.Storage.setItemSync( "testQuota", "true" );
+						OSApp.Storage.removeItemSync( "testQuota" );
+						startApp( body, fail );
+					} catch ( err ) {
+						if ( err.code === 22 ) {
+							document.body.innerHTML = "<div class='spinner'><div class='logo'></div>" +
+								"<span class='feedback'>Local storage is not enabled. You may be in private browsing mode.</span></div>";
 						}
 					}
-
-					// Dynamically insert all scripts from modules.json
-					modules.forEach( function( script ) {
-						insertScript( assetLocation + "js/modules/" + script, scriptLoaded );
-					} );
-				}, fail );
-		} );
+				}, true );
+			} )
+			.catch( fail );
 	}
 
 	function startApp( body, fail ) {
@@ -338,16 +381,11 @@ window.currLocal = true;
 			}
 		}, 1 );
 
-		$.ajax( {
-			url: assetLocation + "index.html",
-			crossDomain: true,
-			cache: true,
-			type: "GET"
-		} ).then(
+		pages.then(
 			function( data ) {
 
 				// Grab the pages from index.html (body content)
-				var pages = data.match( /<body>([.\s\S]*)<\/body>/ )[ 1 ];
+				var markup = data.match( /<body>([.\s\S]*)<\/body>/ )[ 1 ];
 
 				// Show the body when jQM attempts first page transition
 				$( document ).one( "mobileinit", function() {
@@ -356,7 +394,7 @@ window.currLocal = true;
 					document.title = "OpenSprinkler";
 
 					// Inject pages into DOM
-					body.html( pages );
+					body.html( markup );
 
 					// Remove spinner code (no longer needed)
 					$( "head" ).find( "style" ).remove();

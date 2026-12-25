@@ -2255,6 +2255,8 @@
     "Move down": "Nach unten",
     "Position on the start page:": "Position auf der Startseite:",
     "Not on the start page": "Nicht auf der Startseite",
+    "Start without the overview": "Ohne Zusammenfassung starten",
+    "The app opens the zones and programs with the sensors and monitors right away, without the summary in front.": "Die App öffnet sofort die Zonen und Programme mit den Sensoren und Monitoren, ohne vorgeschaltete Zusammenfassung.",
     "Set up": "Einrichten",
     "Open": "Öffnen",
     "This controller firmware has no store for app settings: the selection is saved in this app and applies on this device only.": "Diese Controller-Firmware hat keinen Speicher für App-Einstellungen: Die Auswahl wird in dieser App gespeichert und gilt nur auf diesem Gerät.",
