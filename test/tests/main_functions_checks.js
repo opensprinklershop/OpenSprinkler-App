@@ -73,9 +73,14 @@ describe("Main Functions Selection", function () {
 		assert.equal(mf.startHashFor(["sensors"], true), "#analogsensorconfig");
 	});
 
-	it("directOf() should be on without a saved selection and off for one saved before the option", function () {
+	it("directOf() should be on without a saved selection and for the two station page functions saved before the option", function () {
 		assert.isTrue(mf.directOf(undefined, null));
-		assert.isFalse(mf.directOf(undefined, ["classic", "sensors"]));
+		assert.isTrue(mf.directOf(undefined, ["classic", "sensors"]));
+		assert.isTrue(mf.directOf(null, ["sensors", "classic"]));
+		assert.isFalse(mf.directOf(undefined, ["classic", "sensors", "wb"]));
+		assert.isFalse(mf.directOf(undefined, ["classic", "cs"]));
+		assert.isFalse(mf.directOf(undefined, ["classic"]));
+		assert.isFalse(mf.directOf(0, ["classic", "sensors"]), "switched off by the user");
 		assert.isTrue(mf.directOf(1, ["classic", "sensors"]));
 		assert.isFalse(mf.directOf(0, null));
 	});
@@ -148,8 +153,26 @@ describe("Main Functions Selection", function () {
 			assert.equal(mf.startHash(), "#sprinklers");
 		});
 
-		it("should leave a selection saved before the option on the overview", function (done) {
+		it("should start directly with just the two functions saved before the option", function (done) {
 			ap = { mf: { v: 1, sel: ["classic", "sensors"], po: [] } };
+			mf.load(true).then(function () {
+				assert.isTrue(mf.direct());
+				assert.equal(mf.startHash(), "#sprinklers");
+				done();
+			});
+		});
+
+		it("should leave a selection with further functions saved before the option on the overview", function (done) {
+			ap = { mf: { v: 1, sel: ["classic", "sensors", "wb"], po: [] } };
+			mf.load(true).then(function () {
+				assert.isFalse(mf.direct());
+				assert.equal(mf.startHash(), "#overview");
+				done();
+			});
+		});
+
+		it("should keep the option switched off when saved that way", function (done) {
+			ap = { mf: { v: 1, sel: ["classic", "sensors"], dir: 0, po: [] } };
 			mf.load(true).then(function () {
 				assert.isFalse(mf.direct());
 				assert.equal(mf.startHash(), "#overview");
