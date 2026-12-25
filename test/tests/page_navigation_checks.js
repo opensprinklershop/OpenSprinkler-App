@@ -95,7 +95,16 @@ describe("Page Navigation Checks", function () {
 	} );
 
 	it( "Change to about page", function( done ) {
+		var sites = $( "#site-control" );
+
+		assert.equal( sites.length, 1 );
 		$.mobile.document.one( "pageshow", "#about", function() {
+
+			// Overlapping page changes can hide the site manager twice
+			assert.doesNotThrow( function() {
+				sites.triggerHandler( "pagehide" );
+			} );
+			assert.equal( $( "#site-control" ).length, 0 );
 			done();
 		} );
 		assert.doesNotThrow( function() {
