@@ -1777,6 +1777,7 @@ OSApp.Sites.rememberProSite = function( name, isPro ) {
 };
 
 OSApp.Sites.newLoad = function( firstLoad ) {
+	var connection = OSApp.Sites._connection = { cancelled: false };
 
 	// Get the current site name from the session (not from selector which may not be updated yet)
 	var name = OSApp.currentSession.currentSite || $( "#site-selector" ).val(),
@@ -1797,6 +1798,7 @@ OSApp.Sites.newLoad = function( firstLoad ) {
 		"box-shadow": "none",
 		"margin-top": "-4em"
 	} ).find( ".cancel" ).one( "click", function() {
+		connection.cancelled = true;
 		$.ajaxq.abort( "default" );
 		OSApp.UIDom.changePage( "#site-control", {
 			transition: "none"
@@ -1820,6 +1822,10 @@ OSApp.Sites.newLoad = function( firstLoad ) {
 		OSApp.ESP32Mode.clearRadioInfo();
 	}
 
+	//Forget shared reads: an aborted queue never settles the requests waiting in it
+	OSApp.Firmware._sharedReads = {};
+	OSApp.Sites._specialAt = 0;
+
 	//Clear the current queued AJAX requests (used for previous OSApp.currentSession.controller connection)
 	$.ajaxq.abort( "default" );
 
@@ -1840,6 +1846,7 @@ OSApp.Sites.newLoad = function( firstLoad ) {
 			}
 
 			didFinishConnect = true;
+			connection.cancelled = true;
 			$.ajaxq.abort( "default" );
 			OSApp.currentSession.controller = {};
 			$.mobile.loading( "hide" );
@@ -1869,12 +1876,6 @@ OSApp.Sites.newLoad = function( firstLoad ) {
 			OSApp.Weather.checkURLandUpdateWeather();
 
 			weatherAdjust.css( "display", "" );
-
-			if ( OSApp.Analog.checkAnalogSensorAvail() ) {
-				OSApp.Analog.updateAnalogSensor();
-				OSApp.Analog.updateProgramAdjustments();
-				OSApp.Analog.updateMonitors();
-			}
 
 			// Hide change password feature for unsupported devices
 			changePassword.css( "display", "" );
@@ -1927,6 +1928,13 @@ OSApp.Sites.newLoad = function( firstLoad ) {
 				// main functions (station list, one function or the overview) and
 				// then calls goHome().
 				OSApp.MainFunctions.goStart( firstLoad === true );
+			}
+
+			// Behind the requests that settle the start page: requests run one by one
+			if ( OSApp.Analog.checkAnalogSensorAvail() ) {
+				OSApp.Analog.updateAnalogSensor();
+				OSApp.Analog.updateProgramAdjustments();
+				OSApp.Analog.updateMonitors();
 			}
 		},
 		function( error ) {
@@ -1981,6 +1989,21 @@ OSApp.Sites.newLoad = function( firstLoad ) {
 	);
 };
 
+// The connection attempt under way; a new one replaces it
+OSApp.Sites._connection = { cancelled: false };
+
+// When the special station data (/je) was read last, 0: read it again
+OSApp.Sites._specialAt = 0;
+OSApp.Sites.SPECIAL_MAX_AGE = 60000;
+
+// Does a /ja reply carry everything a controller needs? A wrong password gives
+// {"result":2}, a damaged reply arrives as text.
+OSApp.Sites.isCompleteController = function( data ) {
+	return !!( data && typeof data === "object" && data.settings && data.programs && data.programs.pd &&
+		data.options && typeof data.options.fwv !== "undefined" && data.stations && data.stations.snames &&
+		data.status && Array.isArray( data.status.sn ) );
+};
+
 // Update controller information
 OSApp.Sites.updateController = function( callback, fail ) {
 	callback = callback || function() {};
@@ -2030,12 +2053,26 @@ OSApp.Sites.updateController = function( callback, fail ) {
 		}
 	};
 
-	if ( OSApp.currentSession.isControllerConnected() ) {
-		OSApp.Firmware.sendToOS( "/ja?pw=", "json" ).then( function( data ) {
+	var connected = OSApp.currentSession.isControllerConnected(),
+		connection = OSApp.Sites._connection,
+		wasCancelled = connection.cancelled;
 
-			if ( typeof data === "undefined" || $.isEmptyObject( data ) ) {
+	// One /ja request replaces /jp, /jn, /jo, /js, /jc and /jsn, for the first
+	// connection as well. Whatever is wrong with the reply (old firmware, wrong
+	// password, damaged JSON), the separate requests below sort it out.
+	if ( OSApp.currentSession.fw183 !== true ) {
+		OSApp.Firmware.sendToOS( "/ja?pw=", "json", connected ? undefined : { noRetry: true } ).then( function( data ) {
+
+			// Cancelled, timed out or another site by now
+			if ( !connected && ( connection !== OSApp.Sites._connection || ( connection.cancelled && !wasCancelled ) ) ) {
+				return;
+			}
+			if ( !OSApp.Sites.isCompleteController( data ) ) {
 				loadControllerLegacy().then( finish, fail );
 				return;
+			}
+			if ( !connected ) {
+				OSApp.Sites.applyControllerSettings( data.settings );
 			}
 
 			// The /ja call does not contain special station data, so let's cache it.
@@ -2088,24 +2125,36 @@ OSApp.Sites.updateController = function( callback, fail ) {
 			// /ja includes the live sensor data ("sensors"), but the firmware keeps
 			// the larger sensor-description schema on /jsd. Prime it once so unit
 			// labels and the sensor editor are ready; a missing endpoint disables
-			// the sensor pages instead of failing the refresh.
-			var finishWithSensorDesc = function() {
-				if ( Array.isArray( OSApp.currentSession.controller.sensors?.sn ) &&
-					typeof OSApp.currentSession.controller.sensor_desc === "undefined" ) {
-					OSApp.Sites.updateControllerSensorDescription().then( finish, function() {
+			// the sensor pages instead of failing the refresh. Nothing waits for it.
+			var primeSensorDesc = function() {
+				var controller = OSApp.currentSession.controller;
+
+				if ( Array.isArray( controller.sensors?.sn ) && typeof controller.sensor_desc === "undefined" ) {
+					OSApp.Sites.updateControllerSensorDescription().then( null, function() {
 						OSApp.currentSession.controller.sensor_desc = null;
-						finish();
 					} );
-				} else {
-					finish();
 				}
 			};
 
-			if ( hasSpecial ) {
-				OSApp.Sites.updateControllerStationSpecial().always( finishWithSensorDesc );
-			} else {
+			// The special station data changes only when a station is edited: read it
+			// again after an edit here, when the set of special stations changes, and
+			// once a minute for edits made elsewhere.
+			var specialKey = hasSpecial ? data.stations.stn_spe.join() : "",
+				done = function() {
+					finish();
+					primeSensorDesc();
+				};
+
+			if ( !hasSpecial ) {
 				OSApp.currentSession.controller.special = {};
-				finishWithSensorDesc();
+				done();
+			} else if ( special && OSApp.Sites._specialKey === specialKey &&
+				Date.now() - OSApp.Sites._specialAt < OSApp.Sites.SPECIAL_MAX_AGE ) {
+				done();
+			} else {
+				OSApp.Sites._specialKey = specialKey;
+				OSApp.Sites._specialAt = Date.now();
+				OSApp.Sites.updateControllerStationSpecial().always( done );
 			}
 		}, function( error ) {
 			if ( error && error.status === 401 ) {
@@ -2406,36 +2455,7 @@ OSApp.Sites.updateControllerSettings = function( callback ) {
 					}
 				}
 
-				if ( typeof settings.lrun === "undefined" ) {
-					settings.lrun = [ 0, 0, 0, 0 ];
-				}
-
-				// Update the current coordinates if the user's location is using them
-				if ( typeof settings.loc === "string" && settings.loc.match( OSApp.Constants.regex.GPS ) ) {
-					var location = settings.loc.split( "," );
-					OSApp.currentSession.coordinates = [ parseFloat( location[ 0 ] ), parseFloat( location[ 1 ] ) ];
-				}
-
-				OSApp.currentSession.controller.settings = settings;
-
-				// If the controller already has push enabled, seed the local app
-				// preference the first time we see it so native push can register
-				// on installs that have never toggled the iOS checkbox yet.
-				try {
-					if ( settings && settings.push && settings.push.en ) {
-						var pushModeKey = OSApp.Analog && typeof OSApp.Analog.getPushModeStorageKey === "function" ?
-							OSApp.Analog.getPushModeStorageKey() : "OSApp.Analog.pushNotificationMode";
-						if ( localStorage.getItem( pushModeKey ) === null && OSApp.Analog && typeof OSApp.Analog.setPushEnabled === "function" ) {
-							OSApp.Analog.setPushEnabled( true );
-						}
-					}
-				} catch ( e ) { void e; }
-
-				// Controller settings (incl. push opt-in + MAC) are now available,
-				// so reconcile the FCM push subscription with the current state.
-				if ( OSApp.Push && typeof OSApp.Push.syncPushRegistration === "function" ) {
-					OSApp.Push.syncPushRegistration();
-				}
+				OSApp.Sites.applyControllerSettings( settings );
 				callback();
 			},
 			function() {
@@ -2447,6 +2467,40 @@ OSApp.Sites.updateControllerSettings = function( callback ) {
 					OSApp.currentSession.controller.settings.ps = ps;
 				}
 			} );
+	}
+};
+
+// Take over the controller settings (/jc, or "settings" of /ja) of a new connection
+OSApp.Sites.applyControllerSettings = function( settings ) {
+	if ( typeof settings.lrun === "undefined" ) {
+		settings.lrun = [ 0, 0, 0, 0 ];
+	}
+
+	// Update the current coordinates if the user's location is using them
+	if ( typeof settings.loc === "string" && settings.loc.match( OSApp.Constants.regex.GPS ) ) {
+		var location = settings.loc.split( "," );
+		OSApp.currentSession.coordinates = [ parseFloat( location[ 0 ] ), parseFloat( location[ 1 ] ) ];
+	}
+
+	OSApp.currentSession.controller.settings = settings;
+
+	// If the controller already has push enabled, seed the local app
+	// preference the first time we see it so native push can register
+	// on installs that have never toggled the iOS checkbox yet.
+	try {
+		if ( settings.push && settings.push.en ) {
+			var pushModeKey = OSApp.Analog && typeof OSApp.Analog.getPushModeStorageKey === "function" ?
+				OSApp.Analog.getPushModeStorageKey() : "OSApp.Analog.pushNotificationMode";
+			if ( localStorage.getItem( pushModeKey ) === null && OSApp.Analog && typeof OSApp.Analog.setPushEnabled === "function" ) {
+				OSApp.Analog.setPushEnabled( true );
+			}
+		}
+	} catch ( e ) { void e; }
+
+	// Controller settings (incl. push opt-in + MAC) are now available,
+	// so reconcile the FCM push subscription with the current state.
+	if ( OSApp.Push && typeof OSApp.Push.syncPushRegistration === "function" ) {
+		OSApp.Push.syncPushRegistration();
 	}
 };
 

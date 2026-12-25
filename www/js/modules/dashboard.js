@@ -1757,7 +1757,8 @@ OSApp.Dashboard.displayPage = function() {
 			// monitors) lets each 5s tick pile up more /sl, /se and /ml requests than can drain,
 			// backing up the queue and delaying every other request. Use .always so the guard is
 			// released even when a request fails.
-			if ( sensorRefreshPending ) {
+			// No polling in a background tab.
+			if ( sensorRefreshPending || document.hidden ) {
 				return;
 			}
 			sensorRefreshPending = true;
