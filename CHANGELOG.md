@@ -11,6 +11,7 @@
 - **Gerätegehostete Seite lädt parallel** (`js/home.js`): Bibliotheken, Module, `index.html` und jQuery Mobile werden gleichzeitig statt nacheinander geholt; ab Firmware 2.4.0(232) entfällt die `/jo`-Abfrage zur Versionsbestimmung.
 
 ### Behoben
+- Standortverwaltung: Beim Verlassen der Seite konnte „cannot call methods on popup prior to initialization“ auftreten und den Seitenwechsel abbrechen, wenn die Seite zweimal ausgeblendet wurde (`js/modules/sites.js`).
 - Sensor-Editor: Beim Typ „Onboard digital input SN1/SN2“ (56) fehlte das Feld „ID“, mit dem der Eingang gewählt wird (0 = SN1, 1 = SN2). Ein zweiter Sensor dieses Typs blieb dadurch immer auf SN1 (Ticket BWN-Z6L-1LW5).
 
 ## [2.4.235] - 2026-11-04

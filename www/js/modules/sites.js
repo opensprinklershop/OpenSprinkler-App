@@ -576,7 +576,13 @@ OSApp.Sites.displayPage = function() {
 			clearTimeout( statusCheckTimer );
 			statusCheckTimer = null;
 		}
-		popup.popup( "destroy" ).detach();
+
+		// "pagehide" can reach this page more than once (overlapping page changes).
+		// jQM throws on a popup that is already destroyed, which would abort the page change.
+		if ( popup.data( "mobile-popup" ) ) {
+			popup.popup( "destroy" );
+		}
+		popup.detach();
 		page.detach();
 	} );
 
